@@ -182,6 +182,32 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
 .at{font-size:13px;line-height:1.4}
 .atm{font-size:11px;color:var(--tx3);margin-top:2px}
 </style>
+
+<style id="bb-final-fixes-style">
+/* BayBoss final invoice / bay drag / inspection fixes */
+.bb-inspection-choice{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:9px}
+.bb-inspection-choice button{border:1px solid var(--bord);background:#fff;border-radius:7px;padding:7px 6px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--font-b)}
+.bb-inspection-choice button.need{border-color:#fecaca;color:#991b1b;background:#fff7f7}
+.bb-inspection-choice button.soon{border-color:#fde68a;color:#92400e;background:#fffbeb}
+.bb-inspection-choice button.ok{border-color:#bbf7d0;color:#166534;background:#f0fdf4}
+.bb-inspection-choice button.on.need{background:#fee2e2;border-color:#dc2626}
+.bb-inspection-choice button.on.soon{background:#fef3c7;border-color:#d97706}
+.bb-inspection-choice button.on.ok{background:#dcfce7;border-color:#16a34a}
+.bb-bay-drop{border:2px dashed var(--bord);border-radius:12px;padding:10px;min-height:136px;background:#fff;margin-bottom:10px}
+.bb-bay-drop.drag-over{border-color:var(--red);background:#fff5f5}
+.bb-live-card{border:1px solid var(--bord);border-left:4px solid var(--red);border-radius:10px;padding:10px;background:#fff;cursor:grab;margin-bottom:8px}
+.bb-live-card:active{cursor:grabbing}
+@media print{
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+  body *{visibility:hidden!important}
+  #final-invoice-print,#final-invoice-print *{visibility:visible!important}
+  #pg-invoice{display:block!important;overflow:visible!important;padding:0!important;background:#fff!important}
+  #final-invoice-print{position:absolute!important;left:0!important;top:0!important;width:100%!important;min-height:auto!important;padding:0.35in!important;border:none!important;box-shadow:none!important;background:#fff!important}
+  #final-invoice-print .card,#final-invoice-print{page-break-inside:avoid!important}
+  .sb,.topbar,#pg-invoice .g31>div:nth-child(2),#pg-invoice .ch button,.tr{display:none!important}
+  @page{size:letter; margin:0.35in}
+}
+</style>
 </head>
 <body>
 <div class="app">
@@ -320,14 +346,26 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
               <!-- VIN decode result banner -->
               <div id="so-vin-result" style="display:none;margin-top:12px;background:#f0f9ff;border:1.5px solid #38bdf8;border-radius:9px;padding:13px 16px">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-                  <div style="font-weight:700;font-size:13px;color:#0369a1">&#128190; VIN Decoded — NHTSA Database</div>
+                  <div style="font-weight:700;font-size:13px;color:#0369a1">&#128190; VIN Decoded</div>
                   <button class="tb" onclick="document.getElementById('so-vin-result').style.display='none'" style="font-size:11px">&#10005;</button>
                 </div>
                 <div id="so-vin-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:13px"></div>
                 <div id="so-vin-recalls" style="margin-top:10px;display:none"></div>
                 <!-- Filter match panel -->
                 <div id="so-filter-result" style="display:none;margin-top:12px;border-top:1px solid #bae6fd;padding-top:12px">
-                  <div style="font-weight:700;font-size:12px;color:#0369a1;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">&#128228; Matched Oil Filters</div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+                    <div>
+                      <div style="font-weight:700;font-size:12px;color:#0369a1;text-transform:uppercase;letter-spacing:1px">&#128228; Oil Filters In Stock</div>
+                      <div id="so-filter-mode-note" style="font-size:11px;color:#64748b;margin-top:2px">Verified filters for this vehicle</div>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#0369a1;cursor:pointer;user-select:none">
+                      <span>Verified Fit Only</span>
+                      <input type="checkbox" id="so-verified-toggle" checked onchange="renderCurrentVehicleFilters()" style="display:none">
+                      <span id="so-verified-toggle-ui" onclick="event.preventDefault();toggleVerifiedFilters()" style="width:42px;height:24px;border-radius:999px;background:var(--red);position:relative;display:inline-block;transition:background .2s">
+                        <span id="so-verified-toggle-knob" style="position:absolute;left:21px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:left .2s"></span>
+                      </span>
+                    </label>
+                  </div>
                   <div id="so-filter-list"></div>
                 </div>
               </div>
@@ -518,6 +556,46 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
 
         <!-- Right sidebar -->
         <div>
+
+          <!-- Customer side menu shown after VIN lookup -->
+          <div class="card" id="so-customer-panel" style="display:none;border:2px solid var(--bord)">
+            <div class="ch">
+              <span class="ct">Customer Info</span>
+              <button class="tb" id="so-cust-edit-btn" onclick="soToggleCustomerEdit()" style="display:none">✎ Edit</button>
+            </div>
+            <div class="cb">
+              <div id="so-cust-returning" style="display:none">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+                  <div id="so-cust-avatar" class="cav">--</div>
+                  <div>
+                    <div id="so-cust-name-view" style="font-weight:700;font-size:15px">Returning Customer</div>
+                    <div id="so-cust-status-view" style="font-size:12px;color:var(--tx3)">Returning customer</div>
+                  </div>
+                </div>
+                <div id="so-cust-details-view" style="display:flex;flex-direction:column;gap:8px;font-size:13px"></div>
+              </div>
+
+              <div id="so-cust-new-note" style="display:none;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px;margin-bottom:12px;color:#9a3412;font-size:12px">
+                New customer needed. Fill out the customer info below.
+              </div>
+
+              <div id="so-cust-form" style="display:flex;flex-direction:column;gap:10px">
+                <div class="g2" style="gap:8px">
+                  <div class="fg"><label class="fl">First Name</label><input class="fi" id="so-cust-first" placeholder="First name"></div>
+                  <div class="fg"><label class="fl">Last Name</label><input class="fi" id="so-cust-last" placeholder="Last name"></div>
+                </div>
+                <div class="fg"><label class="fl">Phone Number</label><input class="fi" id="so-cust-phone" placeholder="(713) 555-0000"></div>
+                <div class="fg"><label class="fl">Email Address</label><input class="fi" id="so-cust-email" placeholder="customer@email.com"></div>
+                <div class="fg"><label class="fl">Home Address</label><input class="fi" id="so-cust-address" placeholder="Street, city, state, ZIP"></div>
+                <div class="g2" style="gap:8px">
+                  <div class="fg"><label class="fl">Auto-send Order Emails</label><select class="fs" id="so-cust-email-opt"><option value="Opt In">Opt In</option><option value="Opt Out">Opt Out</option></select></div>
+                  <div class="fg"><label class="fl">Auto-send Order Texts</label><select class="fs" id="so-cust-text-opt"><option value="Opt In">Opt In</option><option value="Opt Out">Opt Out</option></select></div>
+                </div>
+                <div class="fg"><label class="fl">Internal Note</label><textarea class="fta" id="so-cust-note" style="min-height:70px" placeholder="Internal customer notes..."></textarea></div>
+                <button class="btn btr" onclick="soSaveCustomerFromPanel()" style="width:100%;justify-content:center">Save Customer Info</button>
+              </div>
+            </div>
+          </div>
           <div class="card">
             <div class="ch"><span class="ct">Service History</span></div>
             <div id="so-hist-empty" class="cb" style="text-align:center;padding:24px;color:var(--tx3);font-size:13px">
@@ -669,24 +747,24 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
             <div class="ch"><span class="ct">&#128716; Oil Change Service</span></div>
             <div class="cb">
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
-                <div class="so-svc-card sel" onclick="selSvc(this)" data-price="29.99">
+                <div class="so-svc-card sel" onclick="selSvc(this)" data-price="29.99" data-name="Conventional Oil Change">
                   <div style="font-weight:700;font-size:13px">Conventional</div>
                   <div style="font-size:11px;color:var(--tx3);margin:3px 0">Mineral oil, 3k–5k mi</div>
                   <div style="font-weight:700;font-size:1.2rem;color:var(--red)">$29.99</div>
                 </div>
-                <div class="so-svc-card" onclick="selSvc(this)" data-price="44.99" style="border-color:var(--amb)">
+                <div class="so-svc-card" onclick="selSvc(this)" data-price="44.99" data-name="Synthetic Blend Oil Change" style="border-color:var(--amb)">
                   <div style="position:absolute;top:-8px;right:10px;background:var(--amb);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px">RECOMMENDED</div>
                   <div style="font-weight:700;font-size:13px">Synthetic Blend</div>
                   <div style="font-size:11px;color:var(--tx3);margin:3px 0">Semi-syn, 5k–7.5k mi</div>
                   <div style="font-weight:700;font-size:1.2rem;color:var(--red)">$44.99</div>
                   <div style="font-size:10px;color:var(--amb);font-weight:600;margin-top:3px">&#128218; Used last visit</div>
                 </div>
-                <div class="so-svc-card" onclick="selSvc(this)" data-price="69.99">
+                <div class="so-svc-card" onclick="selSvc(this)" data-price="69.99" data-name="Full Synthetic Oil Change">
                   <div style="font-weight:700;font-size:13px">Full Synthetic</div>
                   <div style="font-size:11px;color:var(--tx3);margin:3px 0">Full syn, 7.5k–10k mi</div>
                   <div style="font-weight:700;font-size:1.2rem;color:var(--red)">$69.99</div>
                 </div>
-                <div class="so-svc-card" onclick="selSvc(this)" data-price="79.99">
+                <div class="so-svc-card" onclick="selSvc(this)" data-price="79.99" data-name="High Mileage Oil Change">
                   <div style="font-weight:700;font-size:13px">High Mileage</div>
                   <div style="font-size:11px;color:var(--tx3);margin:3px 0">75k+ miles, seal cond.</div>
                   <div style="font-weight:700;font-size:1.2rem;color:var(--red)">$79.99</div>
@@ -701,7 +779,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
             <div class="cb">
               <div class="g2" style="margin-bottom:12px">
                 <div class="fg"><label class="fl">Oil Brand</label>
-                  <select class="fs">
+                  <select class="fs" id="so-oil-brand" onchange="calcTotal()">
                     <option>Valvoline (Standard)</option>
                     <option>Castrol GTX</option>
                     <option>Mobil 1 Full Syn</option>
@@ -711,7 +789,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
                   </select>
                 </div>
                 <div class="fg"><label class="fl">Viscosity / Weight</label>
-                  <select class="fs">
+                  <select class="fs" id="so-oil-weight" onchange="calcTotal()">
                     <option>5W-30 (recommended)</option>
                     <option>5W-20</option>
                     <option>0W-20</option>
@@ -723,9 +801,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
                 </div>
               </div>
               <div class="g3">
-                <div class="fg"><label class="fl">Quarts Needed</label><input class="fi" value="5" type="number"></div>
-                <div class="fg"><label class="fl">Oil Cost / Qt</label><input class="fi" value="$4.50"></div>
-                <div class="fg"><label class="fl">Oil Subtotal</label><input class="fi" value="$22.50" style="background:#f8f9fa" readonly></div>
+                <div class="fg"><label class="fl">Quarts Needed</label><input class="fi" id="so-oil-quarts" value="5" type="number" oninput="calcTotal()"></div>
+                <div class="fg"><label class="fl">Oil Cost / Qt</label><input class="fi" id="so-oil-cost" value="$4.50" oninput="calcTotal()"></div>
+                <div class="fg"><label class="fl">Oil Subtotal</label><input class="fi" id="so-oil-subtotal" value="$22.50" style="background:#f8f9fa" readonly></div>
               </div>
             </div>
           </div>
@@ -734,23 +812,25 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
           <div class="card">
             <div class="ch"><span class="ct">&#128228; Filter Selection</span></div>
             <div class="cb">
-              <div class="g2" style="margin-bottom:12px">
-                <div class="fg"><label class="fl">Filter Brand</label>
-                  <select class="fs">
-                    <option>Luber-Finer (Default)</option>
-                    <option>Bosch Premium</option>
-                    <option>FVP Pro</option>
-                    <option>Premium Guard PG</option>
-                    <option>Pro-Tec</option>
-                    <option>Fram Ultra</option>
-                    <option>Wix Filters</option>
-                    <option>ACDelco</option>
-                  </select>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+                <div>
+                  <div style="font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--tx2)">Choose In-Stock Oil Filter</div>
+                  <div id="so-service-filter-mode-note" style="font-size:11px;color:var(--tx3);margin-top:2px">Enter a VIN first to see verified filters for that vehicle.</div>
                 </div>
-                <div class="fg"><label class="fl">Part Number (Auto-Matched)</label><input class="fi" value="PT5481 — Kia Optima '18" style="background:#f8f9fa" readonly></div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--tx);cursor:pointer;user-select:none">
+                  <span>Verified Fit Only</span>
+                  <input type="checkbox" id="so-service-verified-toggle" checked onchange="syncServiceToggleToVinToggle()" style="display:none">
+                  <span id="so-service-verified-toggle-ui" onclick="event.preventDefault();toggleServiceVerifiedFilters()" style="width:42px;height:24px;border-radius:999px;background:var(--red);position:relative;display:inline-block;transition:background .2s">
+                    <span id="so-service-verified-toggle-knob" style="position:absolute;left:21px;top:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:left .2s"></span>
+                  </span>
+                </label>
               </div>
-              <div style="background:#eefbf3;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:12px;color:#166534">
-                &#10003; Filter PT5481 is in stock (4 units available)
+              <div id="so-selected-filter" style="display:none;background:#eefbf3;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:12px;color:#166534;margin-bottom:10px"></div>
+              <input type="hidden" id="so-selected-filter-part">
+              <input type="hidden" id="so-selected-filter-name">
+              <input type="hidden" id="so-selected-filter-cost">
+              <div id="so-service-filter-list">
+                <div style="font-size:13px;color:var(--tx3);padding:10px;background:#f8f9fa;border-radius:8px">Enter/decode a VIN in Step 1. This section will show verified filters you have in stock. Toggle off to see every in-stock oil filter.</div>
               </div>
             </div>
           </div>
@@ -776,9 +856,9 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
           <div class="card" style="border:2px solid var(--red)">
             <div class="ch" style="background:var(--red)"><span class="ct" style="color:#fff">Order Summary</span></div>
             <div class="cb">
-              <div class="orw"><span>Oil Change Service</span><span id="so-svc">$44.99</span></div>
-              <div class="orw"><span>Oil (5 qts)</span><span>$22.50</span></div>
-              <div class="orw"><span>Filter (PT5481)</span><span>$8.99</span></div>
+              <div class="orw"><span id="so-summary-service-label">Oil Change Service</span><span id="so-svc">$29.99</span></div>
+              <div class="orw"><span id="so-summary-oil-label">Oil (5 qts)</span><span id="so-summary-oil-price">$22.50</span></div>
+              <div class="orw"><span id="so-summary-filter-label">Filter</span><span id="so-summary-filter-price">$0.00</span></div>
               <div class="orw"><span>Add-ons</span><span id="so-add">$0.00</span></div>
               <div class="orw"><span>Tax (8.25%)</span><span id="so-tax">$6.29</span></div>
               <div class="orw gd"><span>Total</span><span id="so-tot" style="color:var(--red);font-size:1.3rem">$82.77</span></div>
@@ -787,8 +867,8 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
           <div class="card">
             <div class="ch"><span class="ct">Assign</span></div>
             <div class="cb" style="display:flex;flex-direction:column;gap:10px">
-              <div class="fg"><label class="fl">Bay</label><select class="fs"><option>Bay 4 &mdash; Available &#10003;</option><option>Bay 1</option><option>Bay 2</option><option>Bay 3</option></select></div>
-              <div class="fg"><label class="fl">Technician</label><select class="fs"><option>Victor</option><option>Christopher</option><option>Unassigned</option></select></div>
+              <div class="fg"><label class="fl">Bay</label><select class="fs" id="so-bay"><option>Bay 4 &mdash; Available ✓</option><option>Bay 1</option><option>Bay 2</option><option>Bay 3</option></select></div>
+              <div class="fg"><label class="fl">Technician</label><select class="fs" id="so-tech"><option>Victor</option><option>Christopher</option><option>Unassigned</option></select></div>
             </div>
           </div>
           <div class="card">
@@ -812,41 +892,41 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px">
               <div style="background:#f8f9fa;border-radius:9px;padding:14px">
                 <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--tx3);margin-bottom:8px">Customer</div>
-                <div style="font-weight:700;font-size:14px">Maria Gonzalez</div>
-                <div style="font-size:12px;color:var(--tx2)">(713) 555-0192</div>
+                <div id="conf-customer-name" style="font-weight:700;font-size:14px">Customer</div>
+                <div id="conf-customer-phone" style="font-size:12px;color:var(--tx2)">—</div>
               </div>
               <div style="background:#f8f9fa;border-radius:9px;padding:14px">
                 <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--tx3);margin-bottom:8px">Vehicle</div>
-                <div style="font-weight:700;font-size:14px">2018 Kia Optima</div>
-                <div style="font-size:12px;color:var(--tx2)">KOP-2291 &bull; 62,410 mi</div>
+                <div id="conf-vehicle-name" style="font-weight:700;font-size:14px">Vehicle</div>
+                <div id="conf-vehicle-sub" style="font-size:12px;color:var(--tx2)">—</div>
               </div>
               <div style="background:#f8f9fa;border-radius:9px;padding:14px">
                 <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--tx3);margin-bottom:8px">Service</div>
-                <div style="font-weight:700;font-size:14px">Synthetic Blend Oil Change</div>
-                <div style="font-size:12px;color:var(--tx2)">Valvoline 5W-30 &bull; 5 qts</div>
+                <div id="conf-service-name" style="font-weight:700;font-size:14px">Service</div>
+                <div id="conf-service-sub" style="font-size:12px;color:var(--tx2)">—</div>
               </div>
               <div style="background:#f8f9fa;border-radius:9px;padding:14px">
                 <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--tx3);margin-bottom:8px">Filter</div>
-                <div style="font-weight:700;font-size:14px">Luber-Finer PT5481</div>
-                <div style="font-size:12px;color:var(--tx2)">Kia Optima '18 &bull; In stock</div>
+                <div id="conf-filter-name" style="font-weight:700;font-size:14px">Filter</div>
+                <div id="conf-filter-sub" style="font-size:12px;color:var(--tx2)">—</div>
               </div>
               <div style="background:#f8f9fa;border-radius:9px;padding:14px">
                 <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--tx3);margin-bottom:8px">Assigned To</div>
-                <div style="font-weight:700;font-size:14px">Victor</div>
-                <div style="font-size:12px;color:var(--tx2)">Bay 4 &mdash; Available</div>
+                <div id="conf-tech-name" style="font-weight:700;font-size:14px">Technician</div>
+                <div id="conf-bay-name" style="font-size:12px;color:var(--tx2)">Bay</div>
               </div>
               <div style="background:#fff3cd;border:1px solid var(--amb);border-radius:9px;padding:14px">
                 <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--tx3);margin-bottom:8px">Estimated Total</div>
-                <div style="font-weight:900;font-size:1.6rem;color:var(--red)">$82.77</div>
+                <div id="conf-total" style="font-weight:900;font-size:1.6rem;color:var(--red)">$0.00</div>
                 <div style="font-size:12px;color:var(--tx2)">Incl. tax</div>
               </div>
             </div>
             <div style="background:#eefbf3;border:1.5px solid #86efac;border-radius:10px;padding:14px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
               <div style="font-size:24px">&#9989;</div>
-              <div style="font-size:13px;color:#166534">Ready to open. Bay 4 is available and Victor is free. All products are in stock.</div>
+              <div id="conf-ready-msg" style="font-size:13px;color:#166534">Ready to open. Confirm bay and technician assignment.</div>
             </div>
             <div style="display:flex;gap:8px">
-              <button class="btn btr" style="flex:1;font-size:15px;padding:12px;justify-content:center" onclick="go('op',document.querySelector('.ni[onclick*=op]'))">&#128663; Open Order &amp; Send to Bay 4</button>
+              <button class="btn btr" style="flex:1;font-size:15px;padding:12px;justify-content:center" id="conf-open-btn" onclick="openOrderAndInvoice()">&#128663; Open Order</button>
               <button class="btn bto" onclick="soStep(3)">&larr; Edit</button>
             </div>
           </div>
@@ -855,12 +935,12 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
           <div class="card">
             <div class="ch"><span class="ct">Final Itemized Bill</span></div>
             <div class="cb">
-              <div class="orw"><span>Synthetic Blend Oil Change</span><span>$44.99</span></div>
-              <div class="orw"><span>Valvoline 5W-30 (5 qts)</span><span>$22.50</span></div>
-              <div class="orw"><span>Luber-Finer PT5481 Filter</span><span>$8.99</span></div>
+              <div class="orw"><span id="bill-service-label">Oil Change Service</span><span id="bill-service-price">$0.00</span></div>
+              <div class="orw"><span id="bill-oil-label">Oil</span><span id="bill-oil-price">$0.00</span></div>
+              <div class="orw"><span id="bill-filter-label">Filter</span><span id="bill-filter-price">$0.00</span></div>
               <div class="orw"><span>Tire Pressure (Complimentary)</span><span style="color:var(--grn)">$0.00</span></div>
-              <div class="orw"><span>Tax (8.25%)</span><span>$6.29</span></div>
-              <div class="orw gd"><span>Total</span><span style="color:var(--red)">$82.77</span></div>
+              <div class="orw"><span>Tax (8.25%)</span><span id="bill-tax">$0.00</span></div>
+              <div class="orw gd"><span>Total</span><span id="bill-total" style="color:var(--red)">$0.00</span></div>
             </div>
           </div>
         </div>
@@ -975,6 +1055,93 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
     </div>
   </div>
 
+
+
+  <!-- FINALIZED INVOICE -->
+  <div class="pg" id="pg-invoice">
+    <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:16px;align-items:start">
+      <div class="card" style="background:#fff">
+        <div class="cb" id="final-invoice-print" style="padding:28px 32px;min-height:760px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:18px;margin-bottom:18px">
+            <div style="display:flex;gap:14px;align-items:center">
+              <div style="width:58px;height:58px;border-radius:10px;background:var(--red);color:#fff;font-family:var(--font-d);font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center">BB</div>
+              <div>
+                <div style="font-family:var(--font-d);font-weight:900;font-size:26px;letter-spacing:.5px"><span style="color:var(--red)">BAY</span>BOSS</div>
+                <div style="font-weight:700;font-size:15px">Quick Check</div>
+                <div style="font-size:12px;color:#555;line-height:1.35">5930 Bellaire Blvd<br>Houston, TX 77081<br>713-349-0902</div>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-family:var(--font-d);font-size:22px;font-weight:900">FINALIZED INVOICE</div>
+              <div style="font-size:12px;color:#555">Invoice ID: <b id="inv-id">—</b></div>
+              <div style="font-size:12px;color:#555">Date: <b id="inv-date">—</b></div>
+              <div style="margin-top:6px"><span class="bdg bg" id="inv-status-badge">PAID</span></div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px">
+            <div style="border:1px solid var(--bord);border-radius:10px;padding:12px;background:#fafafa">
+              <div class="fl">Customer</div>
+              <div id="inv-customer" style="font-weight:800;font-size:15px;margin-top:3px">—</div>
+              <div id="inv-customer-phone" style="font-size:12px;color:#555;margin-top:2px">—</div>
+              <div id="inv-customer-email" style="font-size:12px;color:#555;margin-top:2px">—</div>
+              <div id="inv-customer-address" style="font-size:12px;color:#555;margin-top:2px">—</div>
+            </div>
+            <div style="border:1px solid var(--bord);border-radius:10px;padding:12px;background:#fafafa">
+              <div class="fl">Vehicle</div>
+              <div id="inv-vehicle" style="font-weight:800;font-size:15px;margin-top:3px">—</div>
+              <div id="inv-vehicle-vin" style="font-size:12px;color:#555;margin-top:2px">—</div>
+              <div id="inv-vehicle-mileage" style="font-size:12px;color:#555;margin-top:2px">—</div>
+              <div id="inv-assignment" style="font-size:12px;color:#555;margin-top:2px">—</div>
+            </div>
+          </div>
+
+          <table class="tbl" style="margin-top:8px;border:1px solid var(--bord)">
+            <thead><tr><th>Service / Part</th><th>Details</th><th style="text-align:right">Amount</th></tr></thead>
+            <tbody id="inv-line-items"></tbody>
+          </table>
+
+          <div style="display:flex;justify-content:flex-end;margin-top:16px">
+            <div style="width:310px">
+              <div class="orw"><span>Subtotal</span><span id="inv-subtotal">$0.00</span></div>
+              <div class="orw"><span>Tax (8.25%)</span><span id="inv-tax">$0.00</span></div>
+              <div class="orw gd"><span>Total</span><span id="inv-total" style="color:var(--red)">$0.00</span></div>
+              <div class="orw"><span>Payment</span><span id="inv-payment-method" style="font-weight:700">Cash</span></div>
+              <div class="orw"><span>Amount Due</span><span id="inv-amount-due" style="font-weight:800;color:var(--grn)">$0.00</span></div>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--bord);margin-top:22px;padding-top:12px;font-size:10px;line-height:1.35;color:#222">
+            Quick Check is not responsible for loss or damage to vehicles or articles left inside vehicles due to fire, theft, weather, or other causes beyond our control. Customer authorizes Quick Check employees to operate the vehicle on streets for testing, inspection, or delivery purposes. Customer acknowledges and agrees to all services and conditions listed above.
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="ch"><span class="ct">Order Controls</span></div>
+          <div class="cb" style="display:flex;flex-direction:column;gap:10px">
+            <div class="fl">Payment Method</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+              <button class="btn bto pay-method-btn" data-pay="Cash" onclick="selectInvoicePayment('Cash')">Cash</button>
+              <button class="btn bto pay-method-btn" data-pay="Card" onclick="selectInvoicePayment('Card')">Card</button>
+              <button class="btn bto pay-method-btn" data-pay="Check" onclick="selectInvoicePayment('Check')">Check</button>
+            </div>
+            <button class="btn btg" onclick="completeFinalInvoice()" style="justify-content:center;margin-top:6px">✓ Complete / Paid</button>
+            <button class="btn bto" onclick="go('op',document.querySelector('.ni[onclick*=op]'))" style="justify-content:center">View Live Order Progress</button>
+            <button class="btn bto" onclick="go('om',document.querySelector('.ni[onclick*=om]'))" style="justify-content:center">View Order Manager</button>
+            <button class="btn bto" onclick="window.print()" style="justify-content:center">Print Invoice</button>
+            <button class="btn" onclick="voidFinalInvoice()" style="justify-content:center;background:#fee2e2;color:#991b1b">Cancel / Void Order</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ch"><span class="ct">Live Status</span></div>
+          <div class="cb" id="invoice-live-status" style="font-size:13px;color:var(--tx2)">Order is open and synced to Bay Screen, Order Progress, and Order Manager.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- PAYMENT MANAGER -->
   <div class="pg" id="pg-pay">
     <div class="g31">
@@ -1057,34 +1224,183 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
     </div>
   </div>
 
-  <!-- INVENTORY -->
-  <div class="pg" id="pg-inv">
-    <div class="srow">
-      <div class="sc" style="--acc:var(--blu)"><div class="sl">Total SKUs</div><div class="sv">42</div></div>
-      <div class="sc" style="--acc:var(--amb)"><div class="sl">Low Stock</div><div class="sv">4</div><div class="ss" style="color:var(--amb)">Needs reorder</div></div>
-      <div class="sc" style="--acc:var(--red)"><div class="sl">Out of Stock</div><div class="sv">1</div></div>
-      <div class="sc" style="--acc:var(--grn)"><div class="sl">Inventory Value</div><div class="sv">$2,840</div></div>
+  <!-- INVENTORY MANAGER -->
+<div class="pg" id="pg-inv">
+
+  <!-- Top stats row -->
+  <div class="srow">
+    <div class="sc" style="--acc:var(--red)">
+      <div class="sl">Total SKUs</div>
+      <div class="sv" id="inv-total-skus">0</div>
+      <div class="ss">Across all categories</div>
     </div>
-    <div class="card">
-      <div class="ch"><span class="ct">Oil Filters</span>
-        <div style="display:flex;gap:8px">
-          <input class="fi" placeholder="Search filters..." style="width:180px">
-          <select class="fs" style="width:140px"><option>All Makes</option><option>Toyota</option><option>Honda</option><option>Chevy</option><option>Nissan</option><option>Ford</option></select>
-          <button class="btn btr" style="font-size:12px;padding:6px 14px">+ Add SKU</button>
-        </div>
-      </div>
-      <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Part #</th><th>Brand</th><th>Fits</th><th>Stock</th><th>Level</th><th>Min</th><th>Unit Cost</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        <tr><td style="font-weight:600">LFP9566</td><td>Luber-Finer</td><td>Toyota Camry / RAV4</td><td>3</td><td><div class="ibw" style="width:80px"><div class="ib igl" style="width:20%"></div></div></td><td>10</td><td>$4.20</td><td><span class="bdg br">Low</span></td><td><button class="tb">+ Reorder</button></td></tr>
-        <tr><td style="font-weight:600">LFP3614</td><td>Luber-Finer</td><td>Honda Accord / Civic</td><td>14</td><td><div class="ibw" style="width:80px"><div class="ib igh" style="width:70%"></div></div></td><td>8</td><td>$3.90</td><td><span class="bdg bg">OK</span></td><td><button class="tb">Edit</button></td></tr>
-        <tr><td style="font-weight:600">PG5394</td><td>Premium Guard</td><td>Chevy Silverado</td><td>7</td><td><div class="ibw" style="width:80px"><div class="ib igm" style="width:47%"></div></div></td><td>6</td><td>$5.10</td><td><span class="bdg ba">Low</span></td><td><button class="tb">+ Reorder</button></td></tr>
-        <tr><td style="font-weight:600">B3400</td><td>Bosch</td><td>Nissan Altima / Rogue</td><td>0</td><td><div class="ibw" style="width:80px"><div class="ib igl" style="width:0%"></div></div></td><td>8</td><td>$6.25</td><td><span class="bdg br">Out</span></td><td><button class="tb" style="border-color:var(--red);color:var(--red)">Urgent Order</button></td></tr>
-        <tr><td style="font-weight:600">FVP1516</td><td>FVP</td><td>Ford F-150 / Explorer</td><td>11</td><td><div class="ibw" style="width:80px"><div class="ib igh" style="width:73%"></div></div></td><td>8</td><td>$4.60</td><td><span class="bdg bg">OK</span></td><td><button class="tb">Edit</button></td></tr>
-        <tr><td style="font-weight:600">LFP2222</td><td>Luber-Finer</td><td>Hyundai Elantra / Sonata</td><td>9</td><td><div class="ibw" style="width:80px"><div class="ib igh" style="width:60%"></div></div></td><td>6</td><td>$3.75</td><td><span class="bdg bg">OK</span></td><td><button class="tb">Edit</button></td></tr>
-        <tr><td style="font-weight:600">PT5481</td><td>Pro-Tec</td><td>Kia Optima / Sportage</td><td>4</td><td><div class="ibw" style="width:80px"><div class="ib igm" style="width:40%"></div></div></td><td>6</td><td>$3.95</td><td><span class="bdg ba">Low</span></td><td><button class="tb">+ Reorder</button></td></tr>
-        <tr><td style="font-weight:600">LFP3593</td><td>Luber-Finer</td><td>Dodge Ram / Jeep</td><td>12</td><td><div class="ibw" style="width:80px"><div class="ib igh" style="width:80%"></div></div></td><td>8</td><td>$5.80</td><td><span class="bdg bg">OK</span></td><td><button class="tb">Edit</button></td></tr>
-      </tbody></table></div>
+    <div class="sc" style="--acc:var(--amb)">
+      <div class="sl">Low Stock</div>
+      <div class="sv" id="inv-low-count">0</div>
+      <div class="ss">Below reorder point</div>
+    </div>
+    <div class="sc" style="--acc:var(--grn)">
+      <div class="sl">Total Units</div>
+      <div class="sv" id="inv-total-units">0</div>
+      <div class="ss">On hand right now</div>
+    </div>
+    <div class="sc" style="--acc:var(--blu)">
+      <div class="sl">Est. Value</div>
+      <div class="sv" id="inv-total-value">$0</div>
+      <div class="ss">At cost</div>
     </div>
   </div>
+
+  <!-- Main layout -->
+  <div class="g31">
+    <div>
+
+      <!-- Search + filter bar -->
+      <div class="card" style="margin-bottom:14px">
+        <div class="cb" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input class="fi" id="inv-search" placeholder="Search by name or part number..." style="flex:1;min-width:180px" oninput="invSearchChanged(this.value)">
+          <select class="fs" id="inv-cat-filter" style="width:160px" onchange="invFilter()">
+            <option value="">All Categories</option>
+            <option value="Oil Filter">Oil Filters</option>
+            <option value="Motor Oil">Motor Oil</option>
+            <option value="Air Filter">Air Filters</option>
+            <option value="Wiper Blades">Wiper Blades</option>
+            <option value="Other">Other</option>
+          </select>
+          <select class="fs" id="inv-status-filter" style="width:140px" onchange="invFilter()">
+            <option value="">All Status</option>
+            <option value="ok">In Stock</option>
+            <option value="low">Low Stock</option>
+            <option value="out">Out of Stock</option>
+          </select>
+          <button class="btn btr" onclick="invOpenAdd()" style="white-space:nowrap">+ Add Item</button>
+        </div>
+      </div>
+
+      <!-- Inventory table -->
+      <div class="card">
+        <div class="ch">
+          <span class="ct">Inventory Items</span>
+          <button class="btn bto" onclick="invExport()" style="font-size:12px;padding:5px 12px">Export CSV</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="tbl" id="inv-table">
+            <thead>
+              <tr>
+                <th>Item / Part #</th>
+                <th>Category</th>
+                <th>Brand</th>
+                <th>On Hand</th>
+                <th>Reorder At</th>
+                <th>Cost</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inv-tbody">
+              <!-- Rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right sidebar -->
+    <div>
+
+      <!-- Add / Edit form -->
+      <div class="card" id="inv-form-card">
+        <div class="ch"><span class="ct" id="inv-form-title">Add New Item</span></div>
+        <div class="cb" style="display:flex;flex-direction:column;gap:10px">
+          <input type="hidden" id="inv-edit-id">
+          <div class="fg">
+            <label class="fl">Item Name</label>
+            <input class="fi" id="inv-name" placeholder="e.g. Luber-Finer PH2849">
+          </div>
+          <div class="fg">
+            <label class="fl">Part Number</label>
+            <input class="fi" id="inv-part" placeholder="e.g. P1087 or WL10656" oninput="invIdentifyPart(this.value)" onblur="invIdentifyPart(this.value,true)">
+            <div id="inv-part-match" style="display:none;margin-top:6px;font-size:12px;border-radius:7px;padding:8px 10px;background:#f0fdf4;border:1px solid #86efac;color:#166534"></div>
+            <div style="font-size:11px;color:var(--tx3);margin-top:5px">Looks up the master oil filter data first, then checks your saved inventory quantity.</div>
+          </div>
+          <div class="fg">
+            <label class="fl">Category</label>
+            <select class="fs" id="inv-category">
+              <option value="Oil Filter">Oil Filter</option>
+              <option value="Motor Oil">Motor Oil</option>
+              <option value="Air Filter">Air Filter</option>
+              <option value="Wiper Blades">Wiper Blades</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label class="fl">Brand</label>
+            <input class="fi" id="inv-brand" placeholder="e.g. Luber-Finer">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="fg">
+              <label class="fl">Qty On Hand</label>
+              <input class="fi" id="inv-qty" type="number" min="0" placeholder="0">
+            </div>
+            <div class="fg">
+              <label class="fl">Reorder At</label>
+              <input class="fi" id="inv-reorder" type="number" min="0" placeholder="5">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="fg">
+              <label class="fl">Cost (each)</label>
+              <input class="fi" id="inv-cost" placeholder="$0.00">
+            </div>
+            <div class="fg">
+              <label class="fl">Sell Price</label>
+              <input class="fi" id="inv-price" placeholder="$0.00">
+            </div>
+          </div>
+          <div class="fg">
+            <label class="fl">Notes / Fitment</label>
+            <textarea class="fta" id="inv-notes" style="min-height:60px" placeholder="e.g. Fits Toyota Camry 2018-2022..."></textarea>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btr" onclick="invSave()" style="flex:1;justify-content:center">Save Item</button>
+            <button class="btn bto" onclick="invCancelEdit()">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick adjust card -->
+      <div class="card" id="inv-adjust-card" style="display:none">
+        <div class="ch"><span class="ct">Adjust Stock</span></div>
+        <div class="cb" style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-weight:600;font-size:14px" id="inv-adj-name"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button class="btn bto" onclick="invAdjust(-1)" style="justify-content:center;font-size:18px;padding:10px">−1</button>
+            <button class="btn bto" onclick="invAdjust(1)" style="justify-content:center;font-size:18px;padding:10px">+1</button>
+          </div>
+          <div class="fg">
+            <label class="fl">Set Exact Qty</label>
+            <input class="fi" id="inv-adj-qty" type="number" min="0" placeholder="Enter quantity">
+          </div>
+          <button class="btn btr" onclick="invSetQty()" style="justify-content:center">Update Quantity</button>
+          <button class="btn bto" onclick="invCloseAdjust()" style="justify-content:center">Done</button>
+        </div>
+      </div>
+
+      <!-- Low stock alerts -->
+      <div class="card">
+        <div class="ch"><span class="ct">⚠ Low Stock Alerts</span></div>
+        <div class="cb" id="inv-alerts" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+          <div style="color:var(--tx3);text-align:center;padding:10px">No alerts</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<!-- ============================================================ -->
+<!--  END INVENTORY MANAGER HTML                                 -->
+<!-- ============================================================ -->
 
   <!-- CUSTOMERS -->
   <div class="pg" id="pg-cust">
@@ -1448,7 +1764,7 @@ html,body{height:100%;overflow:hidden;font-family:var(--font-b);background:var(-
 <script>
 var titles = {
   'dash':'Dashboard','so':'Start Order','op':'Order Progress','bs':'Bay Screen',
-  'om':'Order Manager','pay':'Payment Manager','bo':'Blank Order',
+  'om':'Order Manager','pay':'Payment Manager','bo':'Blank Order','invoice':'Invoice / Order Detail',
   'inv':'Inventory','cust':'Customers / Fleets','rpt':'Reports','set':'Account Settings'
 };
 
@@ -1483,6 +1799,7 @@ function soStep(n) {
     if(s){s.classList.remove('on','done');if(i===n)s.classList.add('on');else if(i<n)s.classList.add('done');}
   }
   for(var j=1;j<=3;j++){var l=document.getElementById('sl'+(j)+(j+1));if(l){l.classList.toggle('done',j<n);}}
+  if(n===4 && typeof populateOrderConfirmation === 'function') populateOrderConfirmation();
 }
 function soSearch(v) {
   if(v.length === 0) {
@@ -1495,6 +1812,99 @@ function soSearch(v) {
 
 function isVIN(v){ return /^[A-HJ-NPR-Z0-9]{17}$/i.test(v.trim()); }
 function isPlate(v){ return /^[A-Z0-9\-]{2,8}$/i.test(v.trim()) && v.length <= 8; }
+
+
+var soCustomers = JSON.parse(localStorage.getItem('bb_customers') || '[]');
+if(soCustomers.length === 0){
+  soCustomers = [
+    {vin:'5XXGT4L31JG203841', first:'Maria', last:'Gonzalez', phone:'(713) 555-0192', email:'maria@email.com', address:'Houston, TX', emailOpt:'Opt In', textOpt:'Opt Out', note:'Returning customer. Usually gets synthetic blend.', visits:6}
+  ];
+  localStorage.setItem('bb_customers', JSON.stringify(soCustomers));
+}
+var soCurrentVIN = '';
+var soCurrentCustomer = null;
+
+function soFindCustomerByVIN(vin){
+  return soCustomers.find(function(c){ return (c.vin||'').toUpperCase() === (vin||'').toUpperCase(); }) || null;
+}
+
+function soShowCustomerPanel(vin){
+  soCurrentVIN = vin || soCurrentVIN || '';
+  soCurrentCustomer = soFindCustomerByVIN(soCurrentVIN);
+  var panel = document.getElementById('so-customer-panel');
+  if(!panel) return;
+  panel.style.display = 'block';
+  if(soCurrentCustomer){
+    soRenderReturningCustomer(soCurrentCustomer);
+  } else {
+    soRenderNewCustomer();
+  }
+}
+
+function soSetCustomerForm(c){
+  document.getElementById('so-cust-first').value = c && c.first || '';
+  document.getElementById('so-cust-last').value = c && c.last || '';
+  document.getElementById('so-cust-phone').value = c && c.phone || '';
+  document.getElementById('so-cust-email').value = c && c.email || '';
+  document.getElementById('so-cust-address').value = c && c.address || '';
+  document.getElementById('so-cust-email-opt').value = c && c.emailOpt || 'Opt In';
+  document.getElementById('so-cust-text-opt').value = c && c.textOpt || 'Opt In';
+  document.getElementById('so-cust-note').value = c && c.note || '';
+}
+
+function soRenderReturningCustomer(c){
+  document.getElementById('so-cust-returning').style.display = 'block';
+  document.getElementById('so-cust-new-note').style.display = 'none';
+  document.getElementById('so-cust-form').style.display = 'none';
+  document.getElementById('so-cust-edit-btn').style.display = '';
+  var initials = ((c.first||'').charAt(0) + (c.last||'').charAt(0)).toUpperCase() || 'C';
+  document.getElementById('so-cust-avatar').textContent = initials;
+  document.getElementById('so-cust-name-view').textContent = (c.first||'') + ' ' + (c.last||'');
+  document.getElementById('so-cust-status-view').textContent = 'Returning customer' + (c.visits ? ' • ' + c.visits + ' visits' : '');
+  document.getElementById('so-cust-details-view').innerHTML = [
+    ['Phone', c.phone || '—'],
+    ['Email', c.email || '—'],
+    ['Address', c.address || '—'],
+    ['Order Emails', c.emailOpt || 'Opt In'],
+    ['Order Texts', c.textOpt || 'Opt In'],
+    ['Internal Note', c.note || '—']
+  ].map(function(row){return '<div><div class="fl">'+row[0]+'</div><div style="font-weight:600">'+row[1]+'</div></div>';}).join('');
+  soSetCustomerForm(c);
+}
+
+function soRenderNewCustomer(){
+  document.getElementById('so-cust-returning').style.display = 'none';
+  document.getElementById('so-cust-new-note').style.display = 'block';
+  document.getElementById('so-cust-form').style.display = 'flex';
+  document.getElementById('so-cust-edit-btn').style.display = 'none';
+  soSetCustomerForm(null);
+}
+
+function soToggleCustomerEdit(){
+  var form = document.getElementById('so-cust-form');
+  form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+}
+
+function soSaveCustomerFromPanel(){
+  var c = {
+    vin: soCurrentVIN,
+    first: document.getElementById('so-cust-first').value.trim(),
+    last: document.getElementById('so-cust-last').value.trim(),
+    phone: document.getElementById('so-cust-phone').value.trim(),
+    email: document.getElementById('so-cust-email').value.trim(),
+    address: document.getElementById('so-cust-address').value.trim(),
+    emailOpt: document.getElementById('so-cust-email-opt').value,
+    textOpt: document.getElementById('so-cust-text-opt').value,
+    note: document.getElementById('so-cust-note').value.trim(),
+    visits: soCurrentCustomer && soCurrentCustomer.visits ? soCurrentCustomer.visits : 1
+  };
+  if(!c.first || !c.last || !c.phone){ alert('First name, last name, and phone number are required.'); return; }
+  var idx = soCustomers.findIndex(function(x){ return (x.vin||'').toUpperCase() === (soCurrentVIN||'').toUpperCase(); });
+  if(idx >= 0) soCustomers[idx] = c; else soCustomers.push(c);
+  localStorage.setItem('bb_customers', JSON.stringify(soCustomers));
+  soCurrentCustomer = c;
+  soRenderReturningCustomer(c);
+}
 
 function soLookup() {
   var val = document.getElementById('so-search').value.trim();
@@ -1578,6 +1988,7 @@ function soDecodeVIN() {
     resultBox.style.display = 'block';
     document.getElementById('so-state-idle').style.display = 'none';
     document.getElementById('so-state-notfound').style.display = 'none';
+    soShowCustomerPanel(val);
 
     // Filter lookup — uses embedded FILTER_DB (no fetch needed)
     var make = (r.Make||'').toUpperCase().trim();
@@ -1592,7 +2003,7 @@ function soDecodeVIN() {
       if(a.stock!==null && b.stock!==null) return b.stock - a.stock;
       return 0;
     });
-    renderFilterMatches(matches.slice(0,5), make, model, year);
+    setCurrentVehicleFilters(matches, make, model, year);
   };
   xhr.onerror = function() {
     loading.style.display = 'none';
@@ -1608,6 +2019,7 @@ function soClear() {
   document.getElementById('so-state-notfound').style.display = 'none';
   document.getElementById('so-vin-result').style.display = 'none';
   document.getElementById('so-loading').style.display = 'none';
+  var cp=document.getElementById('so-customer-panel'); if(cp) cp.style.display='none';
   document.getElementById('so-hist-empty').style.display = 'block';
   document.getElementById('so-hist').style.display = 'none';
 }
@@ -1630,18 +2042,50 @@ function selSvc(el){
   document.getElementById('so-svc').textContent='$'+p.toFixed(2);
   calcTotal();
 }
-function calcTotal() {
-  var base=44.99;
-  var selCard=document.querySelector('.so-svc-card.sel');
-  if(selCard) base=parseFloat(selCard.dataset.price)||44.99;
+function money(n){ return '$' + (Number(n)||0).toFixed(2); }
+function getServiceSelection(){
+  var card=document.querySelector('.so-svc-card.sel');
+  return {name:(card && card.dataset.name) || 'Oil Change Service', price:parseFloat(card && card.dataset.price)||0};
+}
+function getOilSelection(){
+  var brand=(document.getElementById('so-oil-brand')||{}).value || 'Oil';
+  var weight=(document.getElementById('so-oil-weight')||{}).value || '';
+  var q=parseFloat((document.getElementById('so-oil-quarts')||{}).value)||0;
+  var costRaw=((document.getElementById('so-oil-cost')||{}).value||'').replace(/[^0-9.]/g,'');
+  var cost=parseFloat(costRaw)||0;
+  var subtotal=q*cost;
+  var sub=document.getElementById('so-oil-subtotal'); if(sub) sub.value=money(subtotal);
+  return {brand:brand, weight:weight, quarts:q, cost:cost, subtotal:subtotal};
+}
+function getSelectedFilterInfo(){
+  var name=(document.getElementById('so-selected-filter-name')||{}).value || 'No filter selected';
+  var part=(document.getElementById('so-selected-filter-part')||{}).value || '';
+  var cost=parseFloat((document.getElementById('so-selected-filter-cost')||{}).value)||0;
+  return {name:name, part:part, cost:cost};
+}
+function getAddonsTotal(){
   var addons=0;
   var prices=[19.99,24.99,19.99,14.99,9.99,5.99];
-  document.querySelectorAll('#pg-so input[type=checkbox]').forEach(function(cb,i){if(cb.checked)addons+=prices[i]||0;});
-  var tax=(base+addons)*0.0825;
-  var soSvc=document.getElementById('so-svc');if(soSvc)soSvc.textContent='$'+base.toFixed(2);
-  var soAdd=document.getElementById('so-add');if(soAdd)soAdd.textContent='$'+addons.toFixed(2);
-  var soTax=document.getElementById('so-tax');if(soTax)soTax.textContent='$'+tax.toFixed(2);
-  var soTot=document.getElementById('so-tot');if(soTot)soTot.textContent='$'+(base+addons+tax+31.49).toFixed(2);
+  document.querySelectorAll('.so-addon input[type=checkbox]').forEach(function(cb,i){if(cb.checked)addons+=prices[i]||0;});
+  return addons;
+}
+function getOrderTotals(){
+  var svc=getServiceSelection(), oil=getOilSelection(), filt=getSelectedFilterInfo(), addons=getAddonsTotal();
+  var taxable=svc.price + oil.subtotal + filt.cost + addons;
+  var tax=taxable*0.0825;
+  return {svc:svc, oil:oil, filt:filt, addons:addons, tax:tax, total:taxable+tax};
+}
+function calcTotal() {
+  var t=getOrderTotals();
+  var soSvc=document.getElementById('so-svc'); if(soSvc) soSvc.textContent=money(t.svc.price);
+  var soAdd=document.getElementById('so-add'); if(soAdd) soAdd.textContent=money(t.addons);
+  var soTax=document.getElementById('so-tax'); if(soTax) soTax.textContent=money(t.tax);
+  var soTot=document.getElementById('so-tot'); if(soTot) soTot.textContent=money(t.total);
+  var sl=document.getElementById('so-summary-service-label'); if(sl) sl.textContent=t.svc.name;
+  var ol=document.getElementById('so-summary-oil-label'); if(ol) ol.textContent=t.oil.brand+' '+t.oil.weight+' ('+t.oil.quarts+' qts)';
+  var op=document.getElementById('so-summary-oil-price'); if(op) op.textContent=money(t.oil.subtotal);
+  var fl=document.getElementById('so-summary-filter-label'); if(fl) fl.textContent=t.filt.part ? ('Filter ('+t.filt.part+')') : 'Filter';
+  var fp=document.getElementById('so-summary-filter-price'); if(fp) fp.textContent=money(t.filt.cost);
 }
 
 
@@ -1710,6 +2154,8 @@ var STOCK = {
   '3502':     {brand:'Bosch',         stock:4,  min:5,  cost:6.50},
   '3482':     {brand:'Bosch',         stock:3,  min:5,  cost:6.10},
   '763':      {brand:'Pro-Tec',       stock:7,  min:5,  cost:3.80},
+  'P1087':    {brand:'Luber-Finer',   stock:10, min:4,  cost:4.25},
+  'WL10656':  {brand:'WIX',           stock:10, min:4,  cost:5.25},
 };
 
 // ── EMBEDDED FILTER DATABASE (from filter_data_2024-11-03.xlsx) ──
@@ -1719,6 +2165,56 @@ var BRAND_NAMES = {
   'L-F':'Luber-Finer','FVP':'FVP','PT':'Pro-Tec',
   'WIX':'WIX','BOSCH':'Bosch','PG':'Premium Guard'
 };
+
+var soCurrentFilterContext = {matches:[], make:'', model:'', year:''};
+
+function filterPartKey(v){
+  return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+}
+
+function getLiveStockInfo(partNum, brandName){
+  var key = filterPartKey(partNum);
+  var item = null;
+  if(typeof invItems !== 'undefined' && Array.isArray(invItems)) {
+    item = invItems.find(function(i){
+      return i.category === 'Oil Filter' && (filterPartKey(i.part) === key || filterPartKey(i.name).indexOf(key) >= 0);
+    });
+    if(item) {
+      return {stock:Number(item.qty)||0, min:Number(item.reorder)||0, cost:Number(item.cost)||0, brand:item.brand||brandName, name:item.name||((brandName||'')+' '+partNum), live:true};
+    }
+  }
+  var stockInfo = STOCK[partNum] || STOCK[key];
+  if(stockInfo) {
+    return {stock:Number(stockInfo.stock)||0, min:Number(stockInfo.min)||0, cost:Number(stockInfo.cost)||0, brand:stockInfo.brand||brandName, name:(stockInfo.brand||brandName)+' '+partNum, live:false};
+  }
+  return null;
+}
+
+function getAllInStockOilFilters(){
+  var rows = [];
+  var seen = {};
+  if(typeof invItems !== 'undefined' && Array.isArray(invItems)) {
+    invItems.forEach(function(i){
+      if(i.category !== 'Oil Filter') return;
+      var qty = Number(i.qty)||0;
+      if(qty <= 0) return;
+      var key = filterPartKey(i.part || i.name);
+      if(!key || seen[key]) return;
+      seen[key] = true;
+      rows.push({brand:i.brand||'', part:i.part||'', label:i.name || ((i.brand||'')+' '+(i.part||'')), stock:qty, min:Number(i.reorder)||0, cost:Number(i.cost)||0, inStock:true, verified:false});
+    });
+  }
+  Object.keys(STOCK).forEach(function(part){
+    var info = STOCK[part];
+    if(!info || Number(info.stock) <= 0) return;
+    var key = filterPartKey(part);
+    if(seen[key]) return;
+    seen[key] = true;
+    rows.push({brand:info.brand||'', part:part, label:(info.brand||'')+' '+part, stock:Number(info.stock)||0, min:Number(info.min)||0, cost:Number(info.cost)||0, inStock:true, verified:false});
+  });
+  rows.sort(function(a,b){ return a.brand.localeCompare(b.brand) || a.part.localeCompare(b.part); });
+  return rows;
+}
 
 function lookupFilters(make, model, year) {
   make = (make||'').toUpperCase().trim();
@@ -1743,59 +2239,118 @@ function lookupFilters(make, model, year) {
     var brandCode = data[i];
     var partNum = data[i+1];
     var brandFull = BRAND_NAMES[brandCode] || brandCode;
-    var stockInfo = STOCK[partNum];
+    var stockInfo = getLiveStockInfo(partNum, brandFull);
     results.push({
       brandCode: brandCode,
-      brand: brandFull,
+      brand: stockInfo ? (stockInfo.brand || brandFull) : brandFull,
       part: partNum,
-      label: brandFull + ' ' + partNum,
+      label: (stockInfo && stockInfo.name) ? stockInfo.name : (brandFull + ' ' + partNum),
       stock: stockInfo ? stockInfo.stock : null,
       min: stockInfo ? stockInfo.min : null,
       cost: stockInfo ? stockInfo.cost : null,
-      inStock: !!stockInfo
+      inStock: !!stockInfo && stockInfo.stock > 0,
+      verified: true
     });
   }
   return results;
 }
 
-function renderFilterMatches(matches, make, model, year) {
+function setCurrentVehicleFilters(matches, make, model, year) {
+  soCurrentFilterContext = {matches:matches||[], make:make||'', model:model||'', year:year||''};
+  window.soCurrentVehicleDetails = {make:make||'', model:model||'', year:year||'', vin:soCurrentVIN||'', plate:'', mileage:''};
+  var toggle = document.getElementById('so-verified-toggle');
+  if(toggle) toggle.checked = true;
+  renderCurrentVehicleFilters();
+}
+
+function toggleVerifiedFilters(){
+  var toggle = document.getElementById('so-verified-toggle');
+  if(!toggle) return;
+  toggle.checked = !toggle.checked;
+  renderCurrentVehicleFilters();
+}
+
+function renderCurrentVehicleFilters(){
+  var toggle = document.getElementById('so-verified-toggle');
+  var verifiedOnly = !toggle || toggle.checked;
+  var knob = document.getElementById('so-verified-toggle-knob');
+  var ui = document.getElementById('so-verified-toggle-ui');
+  var note = document.getElementById('so-filter-mode-note');
+  if(ui) ui.style.background = verifiedOnly ? 'var(--red)' : '#94a3b8';
+  if(knob) knob.style.left = verifiedOnly ? '21px' : '3px';
+
+  // Keep the service-step filter picker in sync with the VIN result toggle.
+  var st = document.getElementById('so-service-verified-toggle');
+  var sui = document.getElementById('so-service-verified-toggle-ui');
+  var sknob = document.getElementById('so-service-verified-toggle-knob');
+  if(st) st.checked = verifiedOnly;
+  if(sui) sui.style.background = verifiedOnly ? 'var(--red)' : '#94a3b8';
+  if(sknob) sknob.style.left = verifiedOnly ? '21px' : '3px';
+
+  var ctx = soCurrentFilterContext || {matches:[], make:'', model:'', year:''};
+  var vehicleText = [ctx.year, ctx.make, ctx.model].filter(Boolean).join(' ');
+  var list = verifiedOnly
+    ? (ctx.matches || []).filter(function(m){ return m.inStock && Number(m.stock) > 0; })
+    : getAllInStockOilFilters();
+
+  if(note) note.textContent = verifiedOnly
+    ? 'Verified filters for this vehicle that are currently in stock'
+    : 'All oil filters currently in stock, not vehicle-specific';
+
+  var serviceNote = document.getElementById('so-service-filter-mode-note');
+  if(serviceNote) serviceNote.textContent = verifiedOnly
+    ? 'Verified filters for this vehicle that are currently in stock'
+    : 'All oil filters currently in stock, not vehicle-specific';
+
+  renderFilterMatches(list, ctx.make, ctx.model, ctx.year, verifiedOnly, vehicleText);
+  renderServiceFilterMatches(list, ctx.make, ctx.model, ctx.year, verifiedOnly, vehicleText);
+}
+
+function renderFilterMatches(matches, make, model, year, verifiedOnly, vehicleText) {
   var box = document.getElementById('so-filter-result');
   var list = document.getElementById('so-filter-list');
   if(!box || !list) return;
 
   if(!matches || !matches.length) {
-    list.innerHTML = '<div style="font-size:13px;color:var(--tx3);padding:8px 0">No filters found for this vehicle. May not be in database — check inventory manually.</div>';
+    list.innerHTML = '<div style="font-size:13px;color:var(--tx3);padding:8px 0">'
+      + (verifiedOnly
+        ? 'No verified in-stock filters found for this vehicle. Toggle off to see all filters you have in stock.'
+        : 'No oil filters are currently marked in stock. Go to Inventory to add or update filters.')
+      + '</div>';
     box.style.display = 'block';
     return;
   }
 
   var html = matches.map(function(m) {
-    var sc='#6b7280', st='Not tracked', sb='#f3f4f6', showBtn=false;
-    if(m.inStock) {
-      if(m.stock === 0) { sc='#991b1b'; st='OUT OF STOCK'; sb='#fee2e2'; }
-      else if(m.stock <= m.min) { sc='#92400e'; st='Low — '+m.stock+' left'; sb='#fef3c7'; showBtn=true; }
-      else { sc='#166534'; st='In Stock: '+m.stock; sb='#dcfce7'; showBtn=true; }
-    }
-    var costStr = m.cost ? ' &bull; $'+m.cost.toFixed(2)+'/ea' : '';
-    var pn = m.part.replace(/'/g,"\\'");
-    var lb = m.label.replace(/'/g,"\\'");
+    var qty = Number(m.stock)||0;
+    var min = Number(m.min)||0;
+    var isLow = min > 0 && qty <= min;
+    var sc = isLow ? '#92400e' : '#166534';
+    var st = isLow ? 'Low — '+qty+' left' : 'In Stock: '+qty;
+    var sb = isLow ? '#fef3c7' : '#dcfce7';
+    var costStr = m.cost ? ' &bull; $'+Number(m.cost).toFixed(2)+'/ea' : '';
+    var pn = String(m.part||'').replace(/'/g,"\\'");
+    var lb = String(m.label||'').replace(/'/g,"\\'");
     return '<div style="display:flex;align-items:center;justify-content:space-between;'
       +'background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;margin-bottom:7px">'
       +'<div>'
-        +'<div style="font-weight:700;font-size:13px">'+m.label+'</div>'
-        +'<div style="font-size:11px;color:#64748b;margin-top:2px">Part # <b>'+m.part+'</b>'+costStr+'</div>'
+        +'<div style="display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px">'
+          +'<span style="width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block;box-shadow:0 0 0 3px #dcfce7"></span>'
+          +'<span>'+m.label+'</span>'
+          +(m.verified ? '<span class="bdg bb" style="font-size:9px">Verified Fit</span>' : '')
+        +'</div>'
+        +'<div style="font-size:11px;color:#64748b;margin-top:3px">Part # <b>'+m.part+'</b>'+costStr+'</div>'
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:7px">'
         +'<span style="background:'+sb+';color:'+sc+';font-size:10px;font-weight:700;'
-        +'padding:3px 9px;border-radius:20px;text-transform:uppercase;white-space:nowrap">'+st+'</span>'
-        +(showBtn ? '<button class="btn btr" style="font-size:11px;padding:4px 10px" '
-          +'onclick="selectFilter(\''+lb+'\',\''+pn+'\','+(m.cost||0)+')">Use This</button>' : '')
+        +'padding:3px 9px;border-radius:20px;text-transform:uppercase;white-space:nowrap">'
+        +'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;margin-right:5px;vertical-align:middle"></span>'+st+'</span>'
       +'</div>'
     +'</div>';
   }).join('');
 
   html += '<div style="font-size:11px;color:var(--tx3);margin-top:2px">'
-    +'<b>'+make+' '+model+' '+year+'</b> &bull; '
+    + (verifiedOnly ? '<b>'+(vehicleText || (make+' '+model+' '+year))+'</b> &bull; Showing verified in-stock filters only. ' : 'Showing every oil filter currently marked in stock. ')
     +'<a href="#" onclick="go(\'inv\',document.querySelector(\'.ni[onclick*=inv]\'));return false" '
     +'style="color:var(--red)">Manage Inventory →</a></div>';
 
@@ -1803,7 +2358,83 @@ function renderFilterMatches(matches, make, model, year) {
   box.style.display = 'block';
 }
 
+
+function toggleServiceVerifiedFilters(){
+  var st = document.getElementById('so-service-verified-toggle');
+  var mt = document.getElementById('so-verified-toggle');
+  if(!st) return;
+  st.checked = !st.checked;
+  if(mt) mt.checked = st.checked;
+  renderCurrentVehicleFilters();
+}
+
+function syncServiceToggleToVinToggle(){
+  var st = document.getElementById('so-service-verified-toggle');
+  var mt = document.getElementById('so-verified-toggle');
+  if(mt && st) mt.checked = st.checked;
+  renderCurrentVehicleFilters();
+}
+
+function renderServiceFilterMatches(matches, make, model, year, verifiedOnly, vehicleText) {
+  var list = document.getElementById('so-service-filter-list');
+  if(!list) return;
+
+  if(!matches || !matches.length) {
+    list.innerHTML = '<div style="font-size:13px;color:var(--tx3);padding:10px;background:#f8f9fa;border-radius:8px">'
+      + (verifiedOnly
+        ? 'No verified in-stock filters found for this VIN. Toggle off to see every oil filter you have in stock.'
+        : 'No oil filters are currently marked in stock. Go to Inventory to add or update filters.')
+      + '</div>';
+    return;
+  }
+
+  list.innerHTML = matches.map(function(m) {
+    var qty = Number(m.stock)||0;
+    var min = Number(m.min)||0;
+    var isLow = min > 0 && qty <= min;
+    var sc = isLow ? '#92400e' : '#166534';
+    var st = isLow ? 'Low — '+qty+' left' : 'In Stock: '+qty;
+    var sb = isLow ? '#fef3c7' : '#dcfce7';
+    var costStr = m.cost ? ' &bull; $'+Number(m.cost).toFixed(2)+'/ea' : '';
+    var pn = String(m.part||'').replace(/'/g,"\\'");
+    var lb = String(m.label||'').replace(/'/g,"\\'");
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:7px">'
+      + '<div>'
+        + '<div style="display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px">'
+          + '<span style="width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block;box-shadow:0 0 0 3px #dcfce7"></span>'
+          + '<span>'+m.label+'</span>'
+          + (m.verified ? '<span class="bdg bb" style="font-size:9px">Verified Fit</span>' : '')
+        + '</div>'
+        + '<div style="font-size:11px;color:#64748b;margin-top:3px">Part # <b>'+m.part+'</b>'+costStr+'</div>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;gap:7px;flex-shrink:0">'
+        + '<span style="background:'+sb+';color:'+sc+';font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;white-space:nowrap">'
+          + '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;margin-right:5px;vertical-align:middle"></span>'+st+'</span>'
+        + '<button class="btn btr" style="font-size:11px;padding:4px 10px" onclick="selectFilter(\''+lb+'\',\''+pn+'\','+(Number(m.cost)||0)+')">Use This</button>'
+      + '</div>'
+    + '</div>';
+  }).join('')
+  + '<div style="font-size:11px;color:var(--tx3);margin-top:2px">'
+  + (verifiedOnly ? '<b>'+(vehicleText || (make+' '+model+' '+year))+'</b> &bull; Showing verified in-stock filters only. ' : 'Showing every oil filter currently marked in stock. ')
+  + '<a href="#" onclick="go(\'inv\',document.querySelector(\'.ni[onclick*=inv]\'));return false" style="color:var(--red)">Manage Inventory →</a></div>';
+}
+
 function selectFilter(label, partNum, cost) {
+  var selected = document.getElementById('so-selected-filter');
+  var selectedPart = document.getElementById('so-selected-filter-part');
+  var selectedName = document.getElementById('so-selected-filter-name');
+  if(selected) {
+    selected.style.display = 'block';
+    selected.innerHTML = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:6px;vertical-align:middle"></span>'
+      + '<b>Selected:</b> '+label+' &bull; Part # '+partNum
+      + (cost ? ' &bull; $'+Number(cost).toFixed(2)+'/ea' : '');
+  }
+  if(selectedPart) selectedPart.value = partNum;
+  if(selectedName) selectedName.value = label;
+  var selectedCost = document.getElementById('so-selected-filter-cost');
+  if(selectedCost) selectedCost.value = Number(cost)||0;
+  calcTotal();
+
   var msg = document.createElement('div');
   msg.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#166534;color:#fff;'
     +'padding:11px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:9999;'
@@ -1813,8 +2444,1159 @@ function selectFilter(label, partNum, cost) {
   setTimeout(function(){ msg.remove(); }, 2500);
 }
 
+
+function setText(id, val){ var e=document.getElementById(id); if(e) e.textContent = val; }
+function customerForConfirmation(){
+  var first=(document.getElementById('so-cust-first')||{}).value || (soCurrentCustomer&&soCurrentCustomer.first) || '';
+  var last=(document.getElementById('so-cust-last')||{}).value || (soCurrentCustomer&&soCurrentCustomer.last) || '';
+  var phone=(document.getElementById('so-cust-phone')||{}).value || (soCurrentCustomer&&soCurrentCustomer.phone) || '—';
+  var name=(first+' '+last).trim() || 'New Customer';
+  return {name:name, phone:phone};
+}
+function vehicleForConfirmation(){
+  var v=window.soCurrentVehicleDetails || {};
+  var name=[v.year, v.make, v.model].filter(Boolean).join(' ') || 'Vehicle from VIN';
+  var sub=[]; if(v.vin) sub.push('VIN '+v.vin); if(v.plate) sub.push(v.plate); if(v.mileage) sub.push(v.mileage+' mi');
+  return {name:name, sub:sub.join(' • ') || 'Decoded vehicle'};
+}
+function populateOrderConfirmation(){
+  calcTotal();
+  var c=customerForConfirmation();
+  var v=vehicleForConfirmation();
+  var t=getOrderTotals();
+  var bay=(document.getElementById('so-bay')||{}).value || 'Unassigned bay';
+  var tech=(document.getElementById('so-tech')||{}).value || 'Unassigned';
+  setText('conf-customer-name', c.name); setText('conf-customer-phone', c.phone);
+  setText('conf-vehicle-name', v.name); setText('conf-vehicle-sub', v.sub);
+  setText('conf-service-name', t.svc.name); setText('conf-service-sub', t.oil.brand+' '+t.oil.weight+' • '+t.oil.quarts+' qts');
+  setText('conf-filter-name', t.filt.name); setText('conf-filter-sub', t.filt.part ? ('Part # '+t.filt.part+' • In stock') : 'Select a filter before opening order');
+  setText('conf-tech-name', tech); setText('conf-bay-name', bay);
+  setText('conf-total', money(t.total));
+  setText('conf-ready-msg', 'Ready to open. '+bay+' selected and '+tech+' assigned. Products selected above are pulled from this order.');
+  setText('conf-open-btn', '🚗 Open Order & Send to '+bay.split('—')[0].trim());
+  setText('bill-service-label', t.svc.name); setText('bill-service-price', money(t.svc.price));
+  setText('bill-oil-label', t.oil.brand+' '+t.oil.weight+' ('+t.oil.quarts+' qts)'); setText('bill-oil-price', money(t.oil.subtotal));
+  setText('bill-filter-label', t.filt.part ? (t.filt.name+' Filter') : 'Filter'); setText('bill-filter-price', money(t.filt.cost));
+  setText('bill-tax', money(t.tax)); setText('bill-total', money(t.total));
+}
+
+
+/* ---- FINALIZED INVOICE + LIVE ORDER SYNC ---- */
+var bbLiveOrders = JSON.parse(localStorage.getItem('bb_live_orders') || '[]');
+var bbCurrentInvoice = JSON.parse(localStorage.getItem('bb_current_invoice') || 'null');
+var bbSelectedPaymentMethod = (bbCurrentInvoice && bbCurrentInvoice.payment) || 'Cash';
+
+function bbSaveOrders(){
+  localStorage.setItem('bb_current_invoice', JSON.stringify(bbCurrentInvoice));
+  localStorage.setItem('bb_live_orders', JSON.stringify(bbLiveOrders));
+}
+function bbFindOrder(id){ return bbLiveOrders.find(function(o){ return String(o.id) === String(id); }); }
+function cleanBayNumber(bayText){
+  var m = String(bayText||'').match(/Bay\s*(\d+)/i);
+  return m ? m[1] : '—';
+}
+function customerDetailsForInvoice(){
+  var c = customerForConfirmation();
+  return {
+    name:c.name,
+    phone:c.phone,
+    email:(document.getElementById('so-cust-email')||{}).value || (window.soCurrentCustomer&&soCurrentCustomer.email) || 'No email on file',
+    address:(document.getElementById('so-cust-address')||{}).value || (window.soCurrentCustomer&&soCurrentCustomer.address) || 'No address on file'
+  };
+}
+function makeCurrentOrder(){
+  calcTotal();
+  var totals = getOrderTotals();
+  var cust = customerDetailsForInvoice();
+  var veh = vehicleForConfirmation();
+  var bayText = (document.getElementById('so-bay')||{}).value || 'Unassigned bay';
+  var tech = (document.getElementById('so-tech')||{}).value || 'Unassigned';
+  var id = '#'+(Math.floor(1000 + Math.random()*9000));
+  return {
+    id:id,
+    createdAt:new Date().toISOString(),
+    status:'Open',
+    stage:'invoice',
+    lastScreen:'invoice',
+    paid:false,
+    payment:bbSelectedPaymentMethod || 'Cash',
+    customer:cust,
+    vehicle:veh,
+    bayText:bayText,
+    bay:cleanBayNumber(bayText),
+    tech:tech,
+    totals:totals
+  };
+}
+function openOrderAndInvoice(){
+  var order = makeCurrentOrder();
+  bbCurrentInvoice = order;
+  bbLiveOrders = bbLiveOrders.filter(function(o){ return o.id !== order.id; });
+  bbLiveOrders.unshift(order);
+  bbLiveOrders = bbLiveOrders.slice(0,50);
+  bbSaveOrders();
+  renderFinalInvoice(order);
+  renderLiveOrderSync();
+  go('invoice', document.querySelector('.ni[onclick*=om]'));
+  setText('invoice-live-status','Invoice opened inside BayBoss. This order is now clickable from Bay Screen, Order Progress, and Order Manager.');
+}
+function openSavedOrder(id){
+  var order = bbFindOrder(id);
+  if(!order) return;
+  bbCurrentInvoice = order;
+  bbSaveOrders();
+  renderFinalInvoice(order);
+  renderLiveOrderSync();
+  if(order.lastScreen === 'inspection'){
+    go('so', document.querySelector('.ni[onclick*=so]'));
+    soStep(2);
+  } else if(order.lastScreen === 'service'){
+    go('so', document.querySelector('.ni[onclick*=so]'));
+    soStep(3);
+  } else if(order.lastScreen === 'confirm'){
+    go('so', document.querySelector('.ni[onclick*=so]'));
+    soStep(4);
+  } else {
+    go('invoice', document.querySelector('.ni[onclick*=om]'));
+  }
+}
+function renderFinalInvoice(order){
+  order = order || bbCurrentInvoice;
+  if(!order) return;
+  bbSelectedPaymentMethod = order.payment || bbSelectedPaymentMethod || 'Cash';
+  var d = new Date(order.createdAt || Date.now());
+  var t = order.totals || getOrderTotals();
+  var subtotal = t.svc.price + t.oil.subtotal + t.filt.cost + t.addons;
+  setText('inv-id', order.id);
+  setText('inv-date', d.toLocaleString());
+  setText('inv-customer', order.customer.name);
+  setText('inv-customer-phone', order.customer.phone);
+  setText('inv-customer-email', order.customer.email);
+  setText('inv-customer-address', order.customer.address);
+  setText('inv-vehicle', order.vehicle.name);
+  setText('inv-vehicle-vin', order.vehicle.sub || 'Decoded vehicle');
+  setText('inv-vehicle-mileage', 'Mileage: enter/verify at service write-up');
+  setText('inv-assignment', 'Bay '+order.bay+' • '+order.tech);
+  setText('inv-subtotal', money(subtotal));
+  setText('inv-tax', money(t.tax));
+  setText('inv-total', money(t.total));
+  setText('inv-payment-method', order.payment || bbSelectedPaymentMethod || 'Cash');
+  setText('inv-amount-due', order.paid ? '$0.00' : money(t.total));
+  var badge = document.getElementById('inv-status-badge');
+  if(badge){
+    if(order.status === 'Voided'){ badge.textContent='VOIDED'; badge.className='bdg br'; }
+    else if(order.paid || order.status === 'Complete'){ badge.textContent='PAID'; badge.className='bdg bg'; }
+    else { badge.textContent='OPEN / UNPAID'; badge.className='bdg ba'; }
+  }
+  var lines = document.getElementById('inv-line-items');
+  if(lines){
+    lines.innerHTML = [
+      '<tr><td><b>'+t.svc.name+'</b></td><td>'+t.oil.brand+' '+t.oil.weight+'</td><td style="text-align:right">'+money(t.svc.price)+'</td></tr>',
+      '<tr><td><b>'+t.oil.brand+' Motor Oil</b></td><td>'+t.oil.weight+' • '+t.oil.quarts+' qts @ '+money(t.oil.cost)+'</td><td style="text-align:right">'+money(t.oil.subtotal)+'</td></tr>',
+      '<tr><td><b>'+t.filt.name+'</b></td><td>Part # '+(t.filt.part || '—')+'</td><td style="text-align:right">'+money(t.filt.cost)+'</td></tr>',
+      '<tr><td><b>Add-ons</b></td><td>Selected add-ons</td><td style="text-align:right">'+money(t.addons)+'</td></tr>'
+    ].join('');
+  }
+  highlightPaymentButtons();
+}
+function highlightPaymentButtons(){
+  document.querySelectorAll('.pay-method-btn').forEach(function(btn){
+    var on = btn.getAttribute('data-pay') === bbSelectedPaymentMethod;
+    btn.classList.toggle('btr', on);
+    btn.classList.toggle('bto', !on);
+  });
+}
+function selectInvoicePayment(method){
+  bbSelectedPaymentMethod = method;
+  if(bbCurrentInvoice){
+    bbCurrentInvoice.payment = method;
+    bbLiveOrders = bbLiveOrders.map(function(o){ return o.id === bbCurrentInvoice.id ? bbCurrentInvoice : o; });
+    bbSaveOrders();
+    renderFinalInvoice(bbCurrentInvoice);
+    renderLiveOrderSync();
+    setText('invoice-live-status','Payment method selected: '+method+'. Click Complete / Paid when payment is actually received.');
+  } else {
+    highlightPaymentButtons();
+  }
+}
+function setInvoicePayment(method){ selectInvoicePayment(method); }
+function completeFinalInvoice(){
+  if(!bbCurrentInvoice) return;
+  bbCurrentInvoice.payment = bbSelectedPaymentMethod || bbCurrentInvoice.payment || 'Cash';
+  bbCurrentInvoice.status='Complete';
+  bbCurrentInvoice.paid=true;
+  bbCurrentInvoice.lastScreen='invoice';
+  bbLiveOrders = bbLiveOrders.map(function(o){ return o.id === bbCurrentInvoice.id ? bbCurrentInvoice : o; });
+  bbSaveOrders();
+  renderFinalInvoice(bbCurrentInvoice); renderLiveOrderSync();
+  setText('invoice-live-status','Marked paid by '+bbCurrentInvoice.payment+'. Order Manager, Bay Screen, and Order Progress are updated.');
+}
+function voidFinalInvoice(){
+  if(!bbCurrentInvoice) return;
+  bbCurrentInvoice.status='Voided'; bbCurrentInvoice.paid=false; bbCurrentInvoice.lastScreen='invoice';
+  bbLiveOrders = bbLiveOrders.map(function(o){ return o.id === bbCurrentInvoice.id ? bbCurrentInvoice : o; });
+  bbSaveOrders();
+  renderFinalInvoice(bbCurrentInvoice); renderLiveOrderSync();
+  setText('invoice-live-status','Order has been canceled/voided.');
+}
+function ensureLiveContainers(){
+  var op=document.getElementById('pg-op');
+  if(op && !document.getElementById('bb-live-progress')) op.insertAdjacentHTML('afterbegin','<div class="card" id="bb-live-progress"><div class="ch"><span class="ct">Live Order Progress</span></div><div class="cb" id="bb-live-progress-body"></div></div>');
+  var bs=document.getElementById('pg-bs');
+  if(bs && !document.getElementById('bb-live-bay-card')) bs.insertAdjacentHTML('afterbegin','<div class="card" id="bb-live-bay-card"><div class="ch"><span class="ct">Live Assigned Orders</span></div><div class="cb" id="bb-live-bay-body"></div></div>');
+  var om=document.getElementById('pg-om');
+  if(om && !document.getElementById('bb-live-manager')) om.insertAdjacentHTML('afterbegin','<div class="card" id="bb-live-manager"><div class="ch"><span class="ct">Newest Live Orders</span></div><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Vehicle</th><th>Customer</th><th>Service</th><th>Tech</th><th>Bay</th><th>Total</th><th>Status</th><th>Open</th></tr></thead><tbody id="bb-live-manager-body"></tbody></table></div></div>');
+}
+function bbStatusClass(o){ return o.status==='Voided'?'br':(o.paid||o.status==='Complete')?'bg':o.status==='Open'?'ba':'bb'; }
+function renderLiveOrderSync(){
+  ensureLiveContainers();
+  var orders = bbLiveOrders.filter(function(o){ return o.status !== 'Voided'; });
+  var body=document.getElementById('bb-live-progress-body');
+  if(body) body.innerHTML = orders.length ? orders.map(function(o){return '<div onclick="openSavedOrder(\''+o.id+'\')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--bord);border-radius:9px;padding:11px 13px;margin-bottom:8px;background:#fff"><div><div style="font-weight:800">'+o.vehicle.name+'</div><div style="font-size:12px;color:var(--tx2)">'+o.customer.name+' • '+o.totals.svc.name+' • Bay '+o.bay+' • '+o.tech+'</div></div><div><span class="bdg '+bbStatusClass(o)+'">'+(o.paid?'Paid':o.status)+'</span></div></div>';}).join('') : '<div style="color:var(--tx3)">No live orders yet.</div>';
+  var bay=document.getElementById('bb-live-bay-body');
+  if(bay) bay.innerHTML = orders.length ? orders.slice(0,4).map(function(o){return '<div onclick="openSavedOrder(\''+o.id+'\')" class="bay occ" style="margin-bottom:8px;cursor:pointer"><div class="bnum">'+o.bay+'</div><div class="bsr"><span class="dot dr"></span><span class="bsl">'+(o.paid?'Paid':o.status)+'</span></div><div class="bvh">'+o.vehicle.name+'</div><div class="bsv">'+o.totals.svc.name+' • '+(o.totals.filt.part||'Filter')+'</div><div class="btch">👤 '+o.tech+' • '+o.id+'</div></div>';}).join('') : '<div style="color:var(--tx3)">No assigned live orders.</div>';
+  var mb=document.getElementById('bb-live-manager-body');
+  if(mb) mb.innerHTML = bbLiveOrders.length ? bbLiveOrders.map(function(o){return '<tr style="cursor:pointer" onclick="openSavedOrder(\''+o.id+'\')"><td>'+o.id+'</td><td>'+o.vehicle.name+'</td><td>'+o.customer.name+'</td><td>'+o.totals.svc.name+'</td><td>'+o.tech+'</td><td>'+o.bay+'</td><td>'+money(o.totals.total)+'</td><td><span class="bdg '+bbStatusClass(o)+'">'+(o.paid?'Paid':o.status)+'</span></td><td><button class="tb" onclick="event.stopPropagation();openSavedOrder(\''+o.id+'\')">Open</button></td></tr>';}).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--tx3);padding:18px">No live orders yet.</td></tr>';
+}
+window.addEventListener('DOMContentLoaded', function(){ ensureLiveContainers(); renderFinalInvoice(); renderLiveOrderSync(); highlightPaymentButtons(); });
+/* ---- END FINALIZED INVOICE + LIVE ORDER SYNC ---- */
+
+calcTotal();
 soStep(1);
 
+
+
+/* ---- INVENTORY MANAGER ---- */
+let invItems = JSON.parse(localStorage.getItem('bb_inventory') || '[]');
+
+const invFilterCatalog = {
+  'P1087': {name:'Luber-Finer P1087', part:'P1087', category:'Oil Filter', brand:'Luber-Finer', qty:10, reorder:4, cost:4.25, price:8.99, notes:'Oil filter — recognized by part number'},
+  'LUBERFINERP1087': {name:'Luber-Finer P1087', part:'P1087', category:'Oil Filter', brand:'Luber-Finer', qty:10, reorder:4, cost:4.25, price:8.99, notes:'Oil filter — recognized by part number'},
+  'WL10656': {name:'WIX WL10656', part:'WL10656', category:'Oil Filter', brand:'WIX', qty:10, reorder:4, cost:5.25, price:10.99, notes:'Oil filter — recognized by part number'},
+  'WIXWL10656': {name:'WIX WL10656', part:'WL10656', category:'Oil Filter', brand:'WIX', qty:10, reorder:4, cost:5.25, price:10.99, notes:'Oil filter — recognized by part number'},
+  'PH2849': {name:'Luber-Finer PH2849', part:'PH2849', category:'Oil Filter', brand:'Luber-Finer', qty:12, reorder:5, cost:4.25, price:8.99, notes:'Oil filter'},
+  'LFP2849': {name:'Luber-Finer PH2849', part:'LFP2849', category:'Oil Filter', brand:'Luber-Finer', qty:12, reorder:5, cost:4.25, price:8.99, notes:'Oil filter'},
+  'PH3593A': {name:'Luber-Finer PH3593A', part:'PH3593A', category:'Oil Filter', brand:'Luber-Finer', qty:8, reorder:5, cost:3.95, price:8.99, notes:'Oil filter'},
+  'PH9837': {name:'Luber-Finer PH9837', part:'PH9837', category:'Oil Filter', brand:'Luber-Finer', qty:3, reorder:5, cost:4.50, price:9.49, notes:'Oil filter'},
+  '3330': {name:'Bosch 3330', part:'3330', category:'Oil Filter', brand:'Bosch', qty:6, reorder:4, cost:5.10, price:10.99, notes:'Oil filter'},
+  'BSH3330': {name:'Bosch 3330', part:'BSH3330', category:'Oil Filter', brand:'Bosch', qty:6, reorder:4, cost:5.10, price:10.99, notes:'Oil filter'},
+  'FVP7317': {name:'FVP Oil Filter B7317', part:'FVP7317', category:'Oil Filter', brand:'FVP', qty:0, reorder:4, cost:3.75, price:7.99, notes:'Oil filter'},
+  'B7317': {name:'FVP Oil Filter B7317', part:'B7317', category:'Oil Filter', brand:'FVP', qty:0, reorder:4, cost:3.75, price:7.99, notes:'Oil filter'}
+};
+
+function invCleanPart(v){
+  return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+}
+function invBrandFromCode(code){
+  return (typeof BRAND_NAMES !== 'undefined' && BRAND_NAMES[code]) ? BRAND_NAMES[code] : code;
+}
+
+function invBuildCatalogFromFilterData(){
+  const built = {};
+  const aliases = {};
+
+  function addAlias(alias, key){
+    const a = invCleanPart(alias);
+    if(a && key) aliases[a] = key;
+  }
+
+  function addEntry(part, brand, extra={}){
+    const cleanPart = invCleanPart(part);
+    if(!cleanPart) return;
+
+    const cleanBrand = String(brand || '').trim();
+    const brandKey = invCleanPart(cleanBrand);
+    const stockInfo = (typeof STOCK !== 'undefined')
+      ? (STOCK[part] || STOCK[cleanPart] || STOCK[cleanBrand + ' ' + part] || null)
+      : null;
+    const finalBrand = stockInfo && stockInfo.brand ? stockInfo.brand : cleanBrand;
+
+    if(!built[cleanPart]){
+      built[cleanPart] = {
+        name: extra.name || ((finalBrand ? finalBrand + ' ' : '') + part),
+        part: part,
+        category: 'Oil Filter',
+        brand: finalBrand || '',
+        qty: stockInfo ? Number(stockInfo.stock)||0 : 0,
+        reorder: stockInfo ? Number(stockInfo.min)||4 : 4,
+        cost: stockInfo ? Number(stockInfo.cost)||0 : 0,
+        price: extra.price || 0,
+        notes: extra.notes || 'Oil filter — recognized from master oil filter data / Google Sheets export'
+      };
+    }
+
+    addAlias(part, cleanPart);
+    addAlias(cleanPart, cleanPart);
+    addAlias((finalBrand || cleanBrand) + part, cleanPart);
+    addAlias((finalBrand || cleanBrand) + ' ' + part, cleanPart);
+    addAlias((finalBrand || cleanBrand) + '-' + part, cleanPart);
+
+    // Common brand shorthand aliases customers/techs type differently.
+    if(brandKey === 'LF' || brandKey === 'LUBERFINER'){
+      addAlias('LF' + part, cleanPart);
+      addAlias('LFP' + part, cleanPart);
+      addAlias('LUBERFINER' + part, cleanPart);
+      addAlias('LUBER-FINER' + part, cleanPart);
+    }
+    if(brandKey === 'WIX') addAlias('WIX' + part, cleanPart);
+    if(brandKey === 'BOSCH') addAlias('BOSCH' + part, cleanPart);
+    if(brandKey === 'FVP') addAlias('FVP' + part, cleanPart);
+    if(brandKey === 'PG' || brandKey === 'PREMIUMGUARD'){
+      addAlias('PG' + part, cleanPart);
+      addAlias('PREMIUMGUARD' + part, cleanPart);
+    }
+    if(brandKey === 'PT' || brandKey === 'PROTEC'){
+      addAlias('PT' + part, cleanPart);
+      addAlias('PROTEC' + part, cleanPart);
+    }
+  }
+
+  // This is the big oil-filter fitment database embedded from your spreadsheet export.
+  // It is separate from inventory, so the app can identify filters even when qty is not saved yet.
+  if(typeof FILTER_DB !== 'undefined') {
+    Object.keys(FILTER_DB).forEach(function(vehicleKey){
+      const arr = FILTER_DB[vehicleKey] || [];
+      for(let i=0; i<arr.length; i+=2){
+        const brandCode = arr[i];
+        const part = arr[i+1];
+        addEntry(part, invBrandFromCode(brandCode));
+      }
+    });
+  }
+
+  // Stock table is only for on-hand quantities, but its part numbers are also valid lookup entries.
+  if(typeof STOCK !== 'undefined') {
+    Object.keys(STOCK).forEach(function(part){
+      const info = STOCK[part] || {};
+      addEntry(part, info.brand || '');
+    });
+  }
+
+  // Hand-entered catalog overrides for parts you specifically requested.
+  Object.keys(invFilterCatalog).forEach(function(k){
+    const entry = invFilterCatalog[k];
+    addEntry(entry.part || k, entry.brand || '', entry);
+    const cleanKey = invCleanPart(entry.part || k);
+    built[cleanKey] = {...built[cleanKey], ...entry, category:'Oil Filter'};
+    addAlias(k, cleanKey);
+    addAlias(entry.name || '', cleanKey);
+  });
+
+  built.__aliases = aliases;
+  return built;
+}
+
+function invFindCatalog(raw){
+  const cleaned = invCleanPart(raw);
+  if(!cleaned || cleaned.length < 2) return null;
+
+  const catalog = invBuildCatalogFromFilterData();
+  const aliases = catalog.__aliases || {};
+
+  // Exact part or exact alias first.
+  if(catalog[cleaned]) return catalog[cleaned];
+  if(aliases[cleaned] && catalog[aliases[cleaned]]) return catalog[aliases[cleaned]];
+
+  // Then try forgiving matches, like typing WIXWL10656, Luber-Finer P1087, or LF P1087.
+  const values = Object.keys(catalog).filter(k => k !== '__aliases').map(k => catalog[k]);
+  return values.find(x => {
+    const partKey = invCleanPart(x.part);
+    const brandPartKey = invCleanPart((x.brand||'') + (x.part||''));
+    const nameKey = invCleanPart(x.name||'');
+    return partKey === cleaned || brandPartKey === cleaned || nameKey === cleaned;
+  }) || null;
+}
+function invFindItemByPart(raw){
+  const cleaned = invCleanPart(raw);
+  return invItems.find(i => invCleanPart(i.part) === cleaned || invCleanPart(i.name).includes(cleaned));
+}
+function invEnsureCatalogItem(part, overrides={}){
+  const cat = invFindCatalog(part);
+  if(!cat) return;
+  const existing = invFindItemByPart(cat.part);
+  if(existing){
+    Object.assign(existing, cat, overrides, {id: existing.id});
+    existing.qty = Math.max(Number(existing.qty)||0, Number(overrides.qty ?? cat.qty ?? 1));
+    existing.reorder = Number(existing.reorder)||Number(cat.reorder)||4;
+  } else {
+    const newId = invItems.length ? Math.max(...invItems.map(i=>i.id)) + 1 : 1;
+    invItems.push({id:newId, ...cat, ...overrides});
+  }
+}
+
+// Seed sample data if empty
+if(invItems.length === 0){
+  invItems = [
+    {id:1,name:'Luber-Finer PH2849',part:'LFP2849',category:'Oil Filter',brand:'Luber-Finer',qty:12,reorder:5,cost:4.25,price:8.99,notes:'Fits Toyota Camry 2018-2023, RAV4'},
+    {id:2,name:'Luber-Finer PH3593A',part:'LFP3593A',category:'Oil Filter',brand:'Luber-Finer',qty:8,reorder:5,cost:3.95,price:8.99,notes:'Fits Honda Accord, Civic 2016+'},
+    {id:3,name:'Luber-Finer PH9837',part:'LFP9837',category:'Oil Filter',brand:'Luber-Finer',qty:3,reorder:5,cost:4.50,price:9.49,notes:'Fits Nissan Altima, Sentra'},
+    {id:4,name:'Bosch 3330',part:'BSH3330',category:'Oil Filter',brand:'Bosch',qty:6,reorder:4,cost:5.10,price:10.99,notes:'Fits Chevrolet Silverado, Equinox'},
+    {id:5,name:'FVP Oil Filter B7317',part:'FVP7317',category:'Oil Filter',brand:'FVP',qty:0,reorder:4,cost:3.75,price:7.99,notes:'Fits Hyundai Elantra, Kia Optima'},
+    {id:6,name:'Valvoline Full Synthetic 5W-30',part:'VAL5W30QT',category:'Motor Oil',brand:'Valvoline',qty:48,reorder:20,cost:4.50,price:8.99,notes:'Quarts'},
+    {id:7,name:'Valvoline Synthetic Blend 5W-30',part:'VALSB5W30',category:'Motor Oil',brand:'Valvoline',qty:36,reorder:20,cost:3.75,price:7.49,notes:'Quarts'},
+    {id:8,name:'Castrol GTX Conv 10W-30',part:'CAST10W30',category:'Motor Oil',brand:'Castrol',qty:24,reorder:12,cost:3.25,price:6.99,notes:'Quarts'},
+  ];
+}
+
+// Always make sure these key filters are present and marked in stock, even if old browser storage exists.
+invEnsureCatalogItem('P1087', {qty:10, reorder:4});
+invEnsureCatalogItem('WL10656', {qty:10, reorder:4});
+localStorage.setItem('bb_inventory', JSON.stringify(invItems));
+if(typeof syncStockFromInventory === 'function') syncStockFromInventory();
+
+let invEditingId = null;
+let invAdjustingId = null;
+
+function syncStockFromInventory(){
+  if(typeof STOCK === 'undefined' || !Array.isArray(invItems)) return;
+  invItems.forEach(function(i){
+    if(i.category !== 'Oil Filter') return;
+    var key = invCleanPart(i.part);
+    if(!key) return;
+    STOCK[key] = {brand:i.brand||'', stock:Number(i.qty)||0, min:Number(i.reorder)||0, cost:Number(i.cost)||0};
+  });
+}
+
+function invSaveData(){
+  syncStockFromInventory();
+  localStorage.setItem('bb_inventory', JSON.stringify(invItems));
+  invRender();
+  invUpdateStats();
+  invUpdateAlerts();
+}
+
+function invStatus(item){
+  if(item.qty === 0) return 'out';
+  if(item.qty <= item.reorder) return 'low';
+  return 'ok';
+}
+
+function invStatusBadge(item){
+  const s = invStatus(item);
+  if(s === 'out') return '<span class="bdg br"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:middle"></span>Out of Stock</span>';
+  if(s === 'low') return '<span class="bdg ba"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--amb);margin-right:5px;vertical-align:middle"></span>Low Stock</span>';
+  return '<span class="bdg bg"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--grn);margin-right:5px;vertical-align:middle"></span>In Stock</span>';
+}
+
+function invRender(){
+  const search = (document.getElementById('inv-search')||{}).value||'';
+  const cat    = (document.getElementById('inv-cat-filter')||{}).value||'';
+  const status = (document.getElementById('inv-status-filter')||{}).value||'';
+
+  const filtered = invItems.filter(i => {
+    const matchSearch = !search || i.name.toLowerCase().includes(search.toLowerCase()) || i.part.toLowerCase().includes(search.toLowerCase());
+    const matchCat    = !cat    || i.category === cat;
+    const matchStatus = !status || invStatus(i) === status;
+    return matchSearch && matchCat && matchStatus;
+  });
+
+  const tbody = document.getElementById('inv-tbody');
+  if(!tbody) return;
+
+  if(filtered.length === 0){
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--tx3)">No items found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(i => `
+    <tr>
+      <td>
+        <div class="vc">
+          <span class="vn">${i.name}</span>
+          <span class="vp">${i.part}</span>
+        </div>
+      </td>
+      <td>${i.category}</td>
+      <td>${i.brand}</td>
+      <td>
+        <span style="font-weight:700;font-size:15px;${i.qty===0?'color:var(--red)':i.qty<=i.reorder?'color:var(--amb)':''}">${i.qty}</span>
+        <div class="ibw" style="width:60px"><div class="ib ${i.qty===0?'igl':i.qty<=i.reorder?'igm':'igh'}" style="width:${Math.min(100,Math.round(i.qty/Math.max(i.reorder*2,1)*100))}%"></div></div>
+      </td>
+      <td>${i.reorder}</td>
+      <td>$${Number(i.cost).toFixed(2)}</td>
+      <td>${invStatusBadge(i)}</td>
+      <td>
+        <div class="ta">
+          <button class="tb" onclick="invOpenAdjust(${i.id})">Adjust</button>
+          <button class="tb" onclick="invOpenEdit(${i.id})">Edit</button>
+          <button class="tb" onclick="invDelete(${i.id})" style="border-color:#fca5a5;color:var(--red)">Del</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function invUpdateStats(){
+  const total = invItems.length;
+  const low   = invItems.filter(i => invStatus(i) !== 'ok').length;
+  const units = invItems.reduce((s,i) => s + i.qty, 0);
+  const val   = invItems.reduce((s,i) => s + (i.qty * i.cost), 0);
+  const e = id => document.getElementById(id);
+  if(e('inv-total-skus'))   e('inv-total-skus').textContent   = total;
+  if(e('inv-low-count'))    e('inv-low-count').textContent    = low;
+  if(e('inv-total-units'))  e('inv-total-units').textContent  = units;
+  if(e('inv-total-value'))  e('inv-total-value').textContent  = '$'+val.toFixed(0);
+}
+
+function invUpdateAlerts(){
+  const box = document.getElementById('inv-alerts');
+  if(!box) return;
+  const alerts = invItems.filter(i => invStatus(i) !== 'ok');
+  if(alerts.length === 0){
+    box.innerHTML = '<div style="color:var(--tx3);text-align:center;padding:10px;font-size:13px">No alerts — all items stocked</div>';
+    return;
+  }
+  box.innerHTML = alerts.map(i => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f3f4f6">
+      <div>
+        <div style="font-weight:600;font-size:13px">${i.name}</div>
+        <div style="font-size:11px;color:var(--tx3)">${i.qty} left — reorder at ${i.reorder}</div>
+      </div>
+      ${invStatusBadge(i)}
+    </div>
+  `).join('');
+}
+
+function invFilter(){ invRender(); }
+
+function invSearchChanged(value){
+  const existing = invFindItemByPart(value);
+  invFilter();
+  if(existing && invCleanPart(value).length >= 3){
+    const status = invStatus(existing) === 'ok' ? 'In Stock' : invStatus(existing) === 'low' ? 'Low Stock' : 'Out of Stock';
+    document.getElementById('inv-search').title = `${existing.name} found — ${status}`;
+  }
+}
+
+function invIdentifyPart(value, fillAll=false){
+  const matchBox = document.getElementById('inv-part-match');
+  const catalog = invFindCatalog(value);
+  const existing = invFindItemByPart(value);
+  if(!matchBox) return;
+
+  if(!catalog && !existing){
+    matchBox.style.display = 'none';
+    return;
+  }
+
+  const item = catalog || existing;
+  const qtyText = existing ? `Current stock: ${existing.qty}` : 'Recognized from master oil filter data. Add quantity and save to inventory.';
+  matchBox.style.display = 'block';
+  matchBox.innerHTML = `<strong>✓ Filter identified:</strong> ${item.name} <span style="color:var(--tx3)">(${item.brand})</span><br>${qtyText}`;
+
+  if(catalog){
+    // Master database match: auto-fill these fields even if the item is not in inventory yet.
+    document.getElementById('inv-name').value = catalog.name;
+    document.getElementById('inv-part').value = catalog.part;
+    document.getElementById('inv-category').value = catalog.category || 'Oil Filter';
+    document.getElementById('inv-brand').value = catalog.brand;
+    if(fillAll || !document.getElementById('inv-reorder').value.trim()) document.getElementById('inv-reorder').value = catalog.reorder;
+    if(fillAll || !document.getElementById('inv-cost').value.trim()) document.getElementById('inv-cost').value = catalog.cost;
+    if(fillAll || !document.getElementById('inv-price').value.trim()) document.getElementById('inv-price').value = catalog.price;
+    if(fillAll || !document.getElementById('inv-notes').value.trim()) document.getElementById('inv-notes').value = catalog.notes || '';
+  }
+
+  if(existing && fillAll){
+    invOpenEdit(existing.id);
+    const box = document.getElementById('inv-part-match');
+    if(box){
+      box.style.display = 'block';
+      box.innerHTML = `<strong>✓ Existing inventory loaded:</strong> ${existing.name}. Update the quantity and press Save Item.`;
+    }
+  }
+}
+
+function invOpenAdd(){
+  invEditingId = null;
+  document.getElementById('inv-form-title').textContent = 'Add New Item';
+  document.getElementById('inv-edit-id').value = '';
+  ['inv-name','inv-part','inv-brand','inv-qty','inv-reorder','inv-cost','inv-price','inv-notes'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  const matchBox = document.getElementById('inv-part-match');
+  if(matchBox) matchBox.style.display = 'none';
+  document.getElementById('inv-adjust-card').style.display = 'none';
+  document.getElementById('inv-form-card').style.display = '';
+  document.getElementById('inv-form-card').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function invOpenEdit(id){
+  const item = invItems.find(i => i.id === id);
+  if(!item) return;
+  invEditingId = id;
+  document.getElementById('inv-form-title').textContent = 'Edit Item';
+  document.getElementById('inv-edit-id').value = id;
+  document.getElementById('inv-name').value     = item.name;
+  document.getElementById('inv-part').value     = item.part;
+  document.getElementById('inv-category').value = item.category;
+  document.getElementById('inv-brand').value    = item.brand;
+  document.getElementById('inv-qty').value      = item.qty;
+  document.getElementById('inv-reorder').value  = item.reorder;
+  document.getElementById('inv-cost').value     = item.cost;
+  document.getElementById('inv-price').value    = item.price;
+  document.getElementById('inv-notes').value    = item.notes||'';
+  document.getElementById('inv-adjust-card').style.display = 'none';
+  document.getElementById('inv-form-card').style.display = '';
+  document.getElementById('inv-form-card').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function invCancelEdit(){
+  invEditingId = null;
+  document.getElementById('inv-form-card').style.display = '';
+  invOpenAdd();
+}
+
+function invSave(){
+  let name    = document.getElementById('inv-name').value.trim();
+  let part    = document.getElementById('inv-part').value.trim();
+  let cat     = document.getElementById('inv-category').value;
+  let brand   = document.getElementById('inv-brand').value.trim();
+  const qty     = parseInt(document.getElementById('inv-qty').value)||0;
+  let reorder = parseInt(document.getElementById('inv-reorder').value)||5;
+  let cost    = parseFloat(document.getElementById('inv-cost').value)||0;
+  let price   = parseFloat(document.getElementById('inv-price').value)||0;
+  let notes   = document.getElementById('inv-notes').value.trim();
+
+  const catalog = invFindCatalog(part);
+  if(catalog){
+    name = name || catalog.name;
+    part = catalog.part;
+    cat = catalog.category;
+    brand = brand || catalog.brand;
+    reorder = reorder || catalog.reorder;
+    cost = cost || catalog.cost;
+    price = price || catalog.price;
+    notes = notes || catalog.notes || '';
+  }
+
+  if(!name && part){ name = part; }
+  if(!name){ alert('Item name or part number is required.'); return; }
+
+  const duplicate = part ? invFindItemByPart(part) : null;
+  if(invEditingId !== null){
+    const idx = invItems.findIndex(i => i.id === invEditingId);
+    if(idx > -1) invItems[idx] = {...invItems[idx], name, part, category:cat, brand, qty, reorder, cost, price, notes};
+    invEditingId = null;
+  } else if(duplicate){
+    duplicate.name = name;
+    duplicate.part = part;
+    duplicate.category = cat;
+    duplicate.brand = brand;
+    duplicate.qty = qty;
+    duplicate.reorder = reorder;
+    duplicate.cost = cost;
+    duplicate.price = price;
+    duplicate.notes = notes;
+  } else {
+    const newId = invItems.length ? Math.max(...invItems.map(i=>i.id)) + 1 : 1;
+    invItems.push({id:newId, name, part, category:cat, brand, qty, reorder, cost, price, notes});
+  }
+  invSaveData();
+  document.getElementById('inv-form-title').textContent = 'Add New Item';
+  ['inv-name','inv-part','inv-brand','inv-qty','inv-reorder','inv-cost','inv-price','inv-notes'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+
+function invDelete(id){
+  if(!confirm('Delete this item?')) return;
+  invItems = invItems.filter(i => i.id !== id);
+  invSaveData();
+}
+
+function invOpenAdjust(id){
+  invAdjustingId = id;
+  const item = invItems.find(i => i.id === id);
+  if(!item) return;
+  document.getElementById('inv-adj-name').textContent = item.name + ' — Current: ' + item.qty;
+  document.getElementById('inv-adj-qty').value = item.qty;
+  document.getElementById('inv-form-card').style.display = 'none';
+  document.getElementById('inv-adjust-card').style.display = '';
+  document.getElementById('inv-adjust-card').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function invAdjust(delta){
+  const item = invItems.find(i => i.id === invAdjustingId);
+  if(!item) return;
+  item.qty = Math.max(0, item.qty + delta);
+  document.getElementById('inv-adj-name').textContent = item.name + ' — Current: ' + item.qty;
+  document.getElementById('inv-adj-qty').value = item.qty;
+  invSaveData();
+}
+
+function invSetQty(){
+  const val = parseInt(document.getElementById('inv-adj-qty').value);
+  if(isNaN(val)||val<0){ alert('Enter a valid quantity.'); return; }
+  const item = invItems.find(i => i.id === invAdjustingId);
+  if(!item) return;
+  item.qty = val;
+  document.getElementById('inv-adj-name').textContent = item.name + ' — Current: ' + item.qty;
+  invSaveData();
+}
+
+function invCloseAdjust(){
+  invAdjustingId = null;
+  document.getElementById('inv-adjust-card').style.display = 'none';
+  document.getElementById('inv-form-card').style.display = '';
+}
+
+function invExport(){
+  const rows = [['Name','Part #','Category','Brand','Qty','Reorder At','Cost','Sell Price','Notes']];
+  invItems.forEach(i => rows.push([i.name,i.part,i.category,i.brand,i.qty,i.reorder,i.cost,i.price,i.notes||'']));
+  const csv = rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'bayboss_inventory.csv';
+  a.click();
+}
+
+// Init inventory when page loads
+window.addEventListener('DOMContentLoaded', () => {
+  invRender();
+  invUpdateStats();
+  invUpdateAlerts();
+});
+
+/* ---- END INVENTORY MANAGER ---- */
+
+
+
+/* ---- USER REQUEST FIXES: print, no VIN use button, drag bays, inspection statuses ---- */
+(function(){
+  function escBB(v){ return String(v==null?'':v).replace(/[&<>'"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c];}); }
+  window.bbSetInspectionStatus = function(btn, status){
+    var card = btn.closest('[data-inspection-item]') || btn.closest('div[style*="border"]');
+    if(!card) return;
+    var badge = card.querySelector('.bdg');
+    var title = (card.querySelector('div[style*="font-weight:700"]')||{}).textContent || 'Item';
+    var label = status === 'need' ? 'Need Replacing' : status === 'soon' ? 'May Need Soon' : 'No Issues';
+    var cls = status === 'need' ? 'bdg br' : status === 'soon' ? 'bdg ba' : 'bdg bg';
+    if(badge){ badge.textContent = label; badge.className = cls; }
+    card.style.borderColor = status === 'need' ? 'var(--red)' : status === 'soon' ? 'var(--amb)' : 'var(--grn)';
+    card.style.background = status === 'need' ? '#fff8f8' : status === 'soon' ? '#fffbeb' : '#f0fdf4';
+    card.querySelectorAll('.bb-inspection-choice button').forEach(function(b){ b.classList.remove('on'); });
+    btn.classList.add('on');
+    window.bbInspectionStatuses = window.bbInspectionStatuses || {};
+    window.bbInspectionStatuses[title.trim()] = label;
+  };
+  window.bbEnhanceInspection = function(){
+    var panel = document.getElementById('so-s2');
+    if(!panel || panel.getAttribute('data-bb-enhanced') === '1') return;
+    panel.setAttribute('data-bb-enhanced','1');
+    var cards = panel.querySelectorAll('.cb > div[style*="grid-template-columns"] > div[style*="border"]');
+    cards.forEach(function(card, idx){
+      card.setAttribute('data-inspection-item','1');
+      var existingSelect = card.querySelector('select');
+      if(existingSelect) existingSelect.style.display='none';
+      var current = idx < 2 ? 'need' : (idx < 4 ? 'soon' : 'ok');
+      card.insertAdjacentHTML('beforeend', '<div class="bb-inspection-choice">'
+        + '<button type="button" class="need '+(current==='need'?'on':'')+'" onclick="bbSetInspectionStatus(this,\'need\')">Need replacing</button>'
+        + '<button type="button" class="soon '+(current==='soon'?'on':'')+'" onclick="bbSetInspectionStatus(this,\'soon\')">May need soon</button>'
+        + '<button type="button" class="ok '+(current==='ok'?'on':'')+'" onclick="bbSetInspectionStatus(this,\'ok\')">No issues</button>'
+        + '</div>');
+    });
+  };
+
+  // Override VIN decode filter list: informational only, no Use This button at beginning.
+  window.renderFilterMatches = function(matches, make, model, year, verifiedOnly, vehicleText){
+    var box = document.getElementById('so-filter-result');
+    var list = document.getElementById('so-filter-list');
+    if(!box || !list) return;
+    if(!matches || !matches.length){
+      list.innerHTML = '<div style="font-size:13px;color:var(--tx3);padding:8px 0">'
+        + (verifiedOnly ? 'No verified in-stock filters found for this vehicle. Toggle off to see all filters you have in stock.' : 'No oil filters are currently marked in stock. Go to Inventory to add or update filters.')
+        + '</div>';
+      box.style.display='block'; return;
+    }
+    list.innerHTML = matches.map(function(m){
+      var qty=Number(m.stock)||0, min=Number(m.min)||0, low=min>0 && qty<=min;
+      var st=low?'Low stock: '+qty+' left':'In stock: '+qty;
+      return '<div style="display:flex;justify-content:space-between;align-items:center;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:9px;padding:10px 12px;margin-bottom:7px">'
+        + '<div><div style="display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px">'
+        + '<span style="width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block;box-shadow:0 0 0 3px #dcfce7"></span>'
+        + '<span>'+escBB(m.label||m.name||m.part)+'</span>'+(m.verified?'<span class="bdg bb" style="font-size:9px">Verified Fit</span>':'')+'</div>'
+        + '<div style="font-size:11px;color:#64748b;margin-top:3px">Part # <b>'+escBB(m.part)+'</b>'+(m.cost?' • $'+Number(m.cost).toFixed(2)+'/ea':'')+'</div></div>'
+        + '<span style="background:'+(low?'#fef3c7':'#dcfce7')+';color:'+(low?'#92400e':'#166534')+';font-size:10px;font-weight:700;padding:4px 10px;border-radius:20px;text-transform:uppercase;white-space:nowrap">'
+        + '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;margin-right:5px;vertical-align:middle"></span>'+st+'</span></div>';
+    }).join('') + '<div style="font-size:11px;color:var(--tx3);margin-top:2px">This is only a VIN lookup preview. Pick the actual filter in Service & Products. <a href="#" onclick="soStep(3);return false" style="color:var(--red)">Go to Service & Products →</a></div>';
+    box.style.display='block';
+  };
+
+  // Stronger live sync: cleaner order progress + draggable bay assignments.
+  function updateOrderInStore(order){
+    if(!order) return;
+    window.bbLiveOrders = (window.bbLiveOrders||[]).map(function(o){ return o.id===order.id ? order : o; });
+    if(window.bbCurrentInvoice && window.bbCurrentInvoice.id===order.id) window.bbCurrentInvoice = order;
+    if(typeof bbSaveOrders === 'function') bbSaveOrders();
+  }
+  window.bbDragStartOrder = function(ev, id){ ev.dataTransfer.setData('text/plain', id); ev.dataTransfer.effectAllowed='move'; };
+  window.bbAllowDrop = function(ev){ ev.preventDefault(); var z=ev.currentTarget; if(z) z.classList.add('drag-over'); };
+  window.bbLeaveDrop = function(ev){ var z=ev.currentTarget; if(z) z.classList.remove('drag-over'); };
+  window.bbDropOrderToBay = function(ev, bay){
+    ev.preventDefault(); ev.currentTarget.classList.remove('drag-over');
+    var id = ev.dataTransfer.getData('text/plain');
+    var order = (window.bbLiveOrders||[]).find(function(o){return o.id===id;});
+    if(!order) return;
+    order.bay = String(bay); order.bayText = 'Bay '+bay; order.lastScreen='invoice';
+    updateOrderInStore(order);
+    if(typeof renderFinalInvoice==='function') renderFinalInvoice(order);
+    renderLiveOrderSync();
+  };
+  window.renderLiveOrderSync = function(){
+    if(typeof ensureLiveContainers==='function') ensureLiveContainers();
+    var orders = (window.bbLiveOrders||[]).filter(function(o){ return o.status !== 'Voided'; });
+    var body=document.getElementById('bb-live-progress-body');
+    if(body){
+      body.innerHTML = orders.length ? orders.map(function(o){
+        var stage = o.lastScreen || o.stage || 'invoice';
+        return '<div onclick="openSavedOrder(\''+o.id+'\')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;border:1px solid var(--bord);border-radius:9px;padding:11px 13px;margin-bottom:8px;background:#fff">'
+          + '<div><div style="font-weight:800">'+escBB(o.vehicle.name)+'</div><div style="font-size:12px;color:var(--tx2)">'+escBB(o.customer.name)+' • '+escBB(o.totals.svc.name)+' • Bay '+escBB(o.bay)+' • '+escBB(o.tech)+'</div><div style="font-size:11px;color:var(--tx3);margin-top:2px">Returns to: '+escBB(stage)+'</div></div>'
+          + '<div><span class="bdg '+bbStatusClass(o)+'">'+(o.paid?'Paid':escBB(o.status))+'</span></div></div>';
+      }).join('') : '<div style="color:var(--tx3)">No live orders yet.</div>';
+    }
+    var bay=document.getElementById('bb-live-bay-body');
+    if(bay){
+      var html = '<div style="font-size:12px;color:var(--tx2);margin-bottom:10px">Drag a car/order into a bay to reassign it. Click any card to open it where it left off.</div>';
+      for(var b=1;b<=4;b++){
+        var inBay = orders.filter(function(o){ return String(o.bay)===String(b); });
+        html += '<div class="bb-bay-drop" ondragover="bbAllowDrop(event)" ondragleave="bbLeaveDrop(event)" ondrop="bbDropOrderToBay(event,'+b+')">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Bay '+b+'</b><span class="bdg '+(inBay.length?'ba':'bg')+'">'+(inBay.length?'Assigned':'Open')+'</span></div>'
+          + (inBay.length ? inBay.map(function(o){return '<div class="bb-live-card" draggable="true" ondragstart="bbDragStartOrder(event,\''+o.id+'\')" onclick="openSavedOrder(\''+o.id+'\')"><div style="font-weight:800">'+escBB(o.vehicle.name)+'</div><div style="font-size:12px;color:var(--tx2)">'+escBB(o.totals.svc.name)+' • '+escBB(o.totals.filt.part||'Filter')+'</div><div style="font-size:11px;color:var(--tx3)">👤 '+escBB(o.tech)+' • '+escBB(o.id)+' • '+(o.paid?'Paid':escBB(o.status))+'</div></div>';}).join('') : '<div style="font-size:12px;color:var(--tx3);padding:12px;text-align:center">Drop order here</div>')
+          + '</div>';
+      }
+      bay.innerHTML = html;
+    }
+    var mb=document.getElementById('bb-live-manager-body');
+    if(mb) mb.innerHTML = (window.bbLiveOrders||[]).length ? window.bbLiveOrders.map(function(o){return '<tr style="cursor:pointer" onclick="openSavedOrder(\''+o.id+'\')"><td>'+escBB(o.id)+'</td><td>'+escBB(o.vehicle.name)+'</td><td>'+escBB(o.customer.name)+'</td><td>'+escBB(o.totals.svc.name)+'</td><td>'+escBB(o.tech)+'</td><td>'+escBB(o.bay)+'</td><td>'+money(o.totals.total)+'</td><td><span class="bdg '+bbStatusClass(o)+'">'+(o.paid?'Paid':escBB(o.status))+'</span></td><td><button class="tb" onclick="event.stopPropagation();openSavedOrder(\''+o.id+'\')">Open</button></td></tr>';}).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--tx3);padding:18px">No live orders yet.</td></tr>';
+  };
+
+  // Track where the order was left off when moving between start-order steps.
+  var oldSoStep = window.soStep;
+  if(typeof oldSoStep === 'function'){
+    window.soStep = function(n){
+      oldSoStep(n);
+      bbEnhanceInspection();
+      if(window.bbCurrentInvoice){
+        window.bbCurrentInvoice.lastScreen = n===2?'inspection':n===3?'service':n===4?'confirm':'customer';
+        updateOrderInStore(window.bbCurrentInvoice);
+      }
+    };
+  }
+  var oldOpen = window.openOrderAndInvoice;
+  if(typeof oldOpen === 'function'){
+    window.openOrderAndInvoice = function(){ oldOpen(); if(window.bbCurrentInvoice){ window.bbCurrentInvoice.status='In Progress'; updateOrderInStore(window.bbCurrentInvoice); renderLiveOrderSync(); renderFinalInvoice(window.bbCurrentInvoice); } };
+  }
+  document.addEventListener('DOMContentLoaded', function(){ bbEnhanceInspection(); setTimeout(function(){ if(typeof renderLiveOrderSync==='function') renderLiveOrderSync(); },100); });
+})();
+/* ---- END USER REQUEST FIXES ---- */
+
 </script>
+
+<script>
+(function(){
+  function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function statusClass(o){var st=(o&&o.status||'').toLowerCase(); if(o&&o.paid)return 'bg'; if(st.includes('progress'))return 'bb'; if(st.includes('open'))return 'ba'; if(st.includes('void'))return 'br'; return 'bgy';}
+  function getOrders(){
+    var arr=window.bbLiveOrders||[];
+    try{ var saved=JSON.parse(localStorage.getItem('bb_live_orders')||'[]'); if(saved.length) arr=saved; }catch(e){}
+    window.bbLiveOrders=arr;
+    return arr.filter(function(o){return o && o.status!=='Voided';});
+  }
+  function saveOrders(){try{localStorage.setItem('bb_live_orders',JSON.stringify(window.bbLiveOrders||[]));}catch(e){}}
+  window.bbDragStartOrder=function(ev,id){ev.dataTransfer.setData('text/plain',id);ev.dataTransfer.effectAllowed='move';};
+  window.bbAllowDrop=function(ev){ev.preventDefault();ev.currentTarget.classList.add('drag-over');};
+  window.bbLeaveDrop=function(ev){ev.currentTarget.classList.remove('drag-over');};
+  window.bbDropOrderToBay=function(ev,bay){
+    ev.preventDefault(); ev.currentTarget.classList.remove('drag-over');
+    var id=ev.dataTransfer.getData('text/plain');
+    var orders=window.bbLiveOrders||[];
+    var o=orders.find(function(x){return x.id===id;});
+    if(!o)return;
+    o.bay=String(bay); o.bayText='Bay '+bay; o.status=o.paid?'Paid':'In Progress'; o.lastScreen=o.lastScreen||'invoice';
+    saveOrders();
+    if(window.bbCurrentInvoice && window.bbCurrentInvoice.id===id){window.bbCurrentInvoice=o;}
+    bbRenderBayCardsEverywhere();
+    if(typeof renderLiveOrderSync==='function') renderLiveOrderSync();
+  };
+  function orderCard(o,dark){
+    var part=(o.totals&&o.totals.filt&&(o.totals.filt.part||o.totals.filt.name))||'Filter';
+    var svc=(o.totals&&o.totals.svc&&o.totals.svc.name)||o.service||'Service';
+    var vehicle=(o.vehicle&&o.vehicle.name)||o.vehicleName||'Vehicle';
+    var tech=o.tech||'Unassigned';
+    var id=o.id||'';
+    var textColor=dark?'#fff':'var(--tx)';
+    var subColor=dark?'rgba(255,255,255,.55)':'var(--tx2)';
+    return '<div class="bb-live-card" draggable="true" ondragstart="bbDragStartOrder(event,\''+esc(id)+'\')" onclick="if(window.openSavedOrder)openSavedOrder(\''+esc(id)+'\')" style="cursor:grab;background:'+(dark?'rgba(255,255,255,.06)':'#fff')+';border:1px solid '+(dark?'rgba(255,255,255,.18)':'var(--bord)')+';border-radius:10px;padding:10px;margin-top:8px">'
+      +'<div style="font-weight:900;color:'+textColor+'">'+esc(vehicle)+'</div>'
+      +'<div style="font-size:12px;color:'+subColor+'">'+esc(svc)+' • '+esc(part)+'</div>'
+      +'<div style="font-size:11px;color:'+subColor+'">👤 '+esc(tech)+' • '+esc(id)+' • '+(o.paid?'Paid':esc(o.status||'Open'))+'</div></div>';
+  }
+  function bayHtml(b,orders,dark){
+    var inBay=orders.filter(function(o){return String(o.bay)===String(b);});
+    var border=inBay.length?'var(--red)':'#22c55e';
+    var bg=dark?(inBay.length?'#1a0000':'#001405'):(inBay.length?'#fff8f8':'#f0fdf4');
+    return '<div class="bay '+(inBay.length?'occ':'avl')+' bb-bay-drop" ondragover="bbAllowDrop(event)" ondragleave="bbLeaveDrop(event)" ondrop="bbDropOrderToBay(event,'+b+')" style="border:2px solid '+border+';background:'+bg+';min-height:150px">'
+      +'<div class="bnum" style="color:'+(dark?'rgba(255,255,255,.25)':'')+'">'+b+'</div>'
+      +'<div class="bsr"><span class="dot '+(inBay.length?'dr':'dg')+'"></span><span class="bsl" style="color:'+(dark?'rgba(255,255,255,.55)':'')+'">'+(inBay.length?'Assigned':'Available')+'</span></div>'
+      +(inBay.length?inBay.map(function(o){return orderCard(o,dark);}).join(''):'<div class="bvh" style="color:'+(dark?'rgba(255,255,255,.55)':'var(--tx3)')+';font-weight:600;margin-top:18px">Drop order here</div>')
+      +'</div>';
+  }
+  window.bbRenderBayCardsEverywhere=function(){
+    var orders=getOrders();
+    var op=document.getElementById('pg-op');
+    if(op){
+      var grids=op.querySelectorAll('.bays4');
+      if(grids[0]) grids[0].innerHTML=[1,2,3,4].map(function(b){return bayHtml(b,orders,false);}).join('');
+    }
+    var bs=document.getElementById('pg-bs');
+    if(bs){
+      var darkGrid=bs.querySelector('.bays4');
+      if(darkGrid) darkGrid.innerHTML=[1,2,3,4].map(function(b){return bayHtml(b,orders,true);}).join('');
+    }
+    var badge=document.querySelector('.ni[onclick*=op] .nb'); if(badge) badge.textContent=orders.length;
+  };
+  var oldRender=window.renderLiveOrderSync;
+  window.renderLiveOrderSync=function(){ if(typeof oldRender==='function') oldRender(); setTimeout(bbRenderBayCardsEverywhere,0); };
+  document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){bbRenderBayCardsEverywhere(); if(typeof renderLiveOrderSync==='function')renderLiveOrderSync();},200);});
+})();
+</script>
+
+
+
+<script>
+/* ---- USER REQUEST FIXES: reliable void, inventory deduction, oil viscosity source note ---- */
+(function(){
+  function bbEsc(v){return String(v==null?'':v).replace(/[&<>'"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c];});}
+  function bbCleanPart(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
+  function bbGetSavedOrders(){
+    try{ return JSON.parse(localStorage.getItem('bb_live_orders')||'[]') || []; }catch(e){ return window.bbLiveOrders || []; }
+  }
+  function bbStoreOrders(arr){
+    window.bbLiveOrders = arr || [];
+    try{ localStorage.setItem('bb_live_orders', JSON.stringify(window.bbLiveOrders)); }catch(e){}
+    if(typeof renderLiveOrderSync === 'function') renderLiveOrderSync();
+    if(typeof bbRenderBayCardsEverywhere === 'function') bbRenderBayCardsEverywhere();
+  }
+  function bbToast(msg, good){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;right:24px;bottom:24px;z-index:99999;background:'+(good===false?'#991b1b':'#166534')+';color:#fff;padding:12px 18px;border-radius:9px;font-weight:700;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+    d.textContent=msg; document.body.appendChild(d); setTimeout(function(){d.remove();},2600);
+  }
+  function bbFindInventoryByPart(part){
+    var key=bbCleanPart(part);
+    if(!key || typeof invItems === 'undefined') return null;
+    return invItems.find(function(i){
+      return bbCleanPart(i.part)===key || bbCleanPart(i.name).indexOf(key)>=0 || key.indexOf(bbCleanPart(i.part))>=0;
+    }) || null;
+  }
+  window.bbDeductFilterInventory = function(order){
+    order = order || window.bbCurrentInvoice;
+    if(!order || order.inventoryDeducted) return false;
+    var part = order.totals && order.totals.filt && order.totals.filt.part;
+    if(!part) return false;
+    var item = bbFindInventoryByPart(part);
+    if(!item){
+      order.inventoryDeducted = false;
+      order.inventoryWarning = 'Filter '+part+' was not found in saved inventory, so stock was not deducted.';
+      return false;
+    }
+    if(Number(item.qty) <= 0){
+      order.inventoryDeducted = false;
+      order.inventoryWarning = 'Filter '+part+' is already at 0 in inventory.';
+      return false;
+    }
+    item.qty = Math.max(0, Number(item.qty||0)-1);
+    order.inventoryDeducted = true;
+    order.inventoryDeductedPart = item.part || part;
+    order.inventoryDeductedName = item.name || part;
+    order.inventoryDeductedAt = new Date().toISOString();
+    if(typeof invSaveData === 'function') invSaveData();
+    else { try{localStorage.setItem('bb_inventory',JSON.stringify(invItems));}catch(e){} }
+    return true;
+  };
+  window.bbRestoreFilterInventory = function(order){
+    order = order || window.bbCurrentInvoice;
+    if(!order || !order.inventoryDeducted) return false;
+    var part = order.inventoryDeductedPart || (order.totals && order.totals.filt && order.totals.filt.part);
+    var item = bbFindInventoryByPart(part);
+    if(item){
+      item.qty = Number(item.qty||0)+1;
+      if(typeof invSaveData === 'function') invSaveData();
+      else { try{localStorage.setItem('bb_inventory',JSON.stringify(invItems));}catch(e){} }
+    }
+    order.inventoryDeducted = false;
+    order.inventoryRestoredAt = new Date().toISOString();
+    return !!item;
+  };
+
+  var oldOpenOrder = window.openOrderAndInvoice;
+  if(typeof oldOpenOrder === 'function'){
+    window.openOrderAndInvoice = function(){
+      oldOpenOrder.apply(this, arguments);
+      if(window.bbCurrentInvoice){
+        var did = window.bbDeductFilterInventory(window.bbCurrentInvoice);
+        var arr = bbGetSavedOrders().map(function(o){return o.id===window.bbCurrentInvoice.id ? window.bbCurrentInvoice : o;});
+        bbStoreOrders(arr);
+        if(typeof renderFinalInvoice === 'function') renderFinalInvoice(window.bbCurrentInvoice);
+        bbToast(did ? ('Inventory updated: deducted 1 '+(window.bbCurrentInvoice.inventoryDeductedPart||'filter')) : (window.bbCurrentInvoice.inventoryWarning || 'Order opened. No filter stock deducted.'), did);
+      }
+    };
+  }
+
+  var oldComplete = window.completeFinalInvoice;
+  if(typeof oldComplete === 'function'){
+    window.completeFinalInvoice = function(){
+      if(window.bbCurrentInvoice && !window.bbCurrentInvoice.inventoryDeducted) window.bbDeductFilterInventory(window.bbCurrentInvoice);
+      oldComplete.apply(this, arguments);
+      var arr = bbGetSavedOrders().map(function(o){return window.bbCurrentInvoice && o.id===window.bbCurrentInvoice.id ? window.bbCurrentInvoice : o;});
+      bbStoreOrders(arr);
+      if(window.bbCurrentInvoice && typeof renderFinalInvoice === 'function') renderFinalInvoice(window.bbCurrentInvoice);
+    };
+  }
+
+  window.voidFinalInvoice = function(){
+    var id = (window.bbCurrentInvoice && window.bbCurrentInvoice.id) || (document.getElementById('inv-id')||{}).textContent || '';
+    var arr = bbGetSavedOrders();
+    var order = (window.bbCurrentInvoice && window.bbCurrentInvoice.id===id) ? window.bbCurrentInvoice : arr.find(function(o){return String(o.id)===String(id);});
+    if(!order && arr.length) order = arr[0];
+    if(!order){ bbToast('No order is currently open to void.', false); return; }
+    window.bbRestoreFilterInventory(order);
+    order.status='Voided'; order.paid=false; order.lastScreen='invoice'; order.voidedAt=new Date().toISOString();
+    window.bbCurrentInvoice = order;
+    arr = arr.map(function(o){return o.id===order.id ? order : o;});
+    bbStoreOrders(arr);
+    if(typeof renderFinalInvoice === 'function') renderFinalInvoice(order);
+    var s=document.getElementById('invoice-live-status'); if(s) s.textContent='Order '+order.id+' has been voided. Any deducted filter stock was restored.';
+    bbToast('Order voided. Inventory restored if a filter had been deducted.', true);
+  };
+
+  var oldRenderInvoice = window.renderFinalInvoice;
+  if(typeof oldRenderInvoice === 'function'){
+    window.renderFinalInvoice = function(order){
+      oldRenderInvoice.apply(this, arguments);
+      order = order || window.bbCurrentInvoice;
+      var statusBox = document.getElementById('invoice-live-status');
+      if(statusBox && order){
+        var msg = order.inventoryDeducted
+          ? 'Inventory: deducted 1 '+bbEsc(order.inventoryDeductedPart||'filter')+'.'
+          : (order.inventoryWarning ? 'Inventory warning: '+bbEsc(order.inventoryWarning) : 'Inventory: filter stock deducts once when the order is opened/sent to a bay.');
+        if(statusBox.textContent.indexOf('Inventory:') === -1 && statusBox.textContent.indexOf('Inventory warning:') === -1){
+          statusBox.textContent = statusBox.textContent + ' ' + msg;
+        }
+      }
+    };
+  }
+
+  // Add a clear note near oil viscosity so it is not mistaken for live vehicle-data lookup.
+  document.addEventListener('DOMContentLoaded', function(){
+    var weight = document.getElementById('so-oil-weight');
+    if(weight && !document.getElementById('bb-oil-data-note')){
+      var note=document.createElement('div');
+      note.id='bb-oil-data-note';
+      note.style.cssText='font-size:11px;color:var(--tx3);margin-top:5px;line-height:1.35';
+      note.textContent='Oil specs auto-fill from a free internal lookup table after VIN decode when BayBoss finds a match. Always verify unusual engines manually.';
+      weight.parentNode.appendChild(note);
+    }
+  });
+})();
+/* ---- END USER REQUEST FIXES ---- */
+</script>
+
+
+<script>
+/* ---- FREE VIN OIL SPEC LOOKUP: viscosity + quarts ---- */
+(function(){
+  function norm(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim();}
+  function numYear(v){var n=parseInt(v,10); return isNaN(n)?0:n;}
+  function modelHas(model, words){model=norm(model); return words.some(function(w){return model.indexOf(norm(w))>=0;});}
+  function esc(v){return String(v==null?'':v).replace(/[&<>'"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c];});}
+
+  window.BB_FREE_OIL_SPECS = [
+    {make:'TOYOTA', models:['CAMRY'], from:2018, to:2026, viscosity:'0W-16', quarts:4.8, note:'Many newer 2.5L Camry applications'},
+    {make:'TOYOTA', models:['CAMRY'], from:2012, to:2017, viscosity:'0W-20', quarts:4.6, note:'Most 4-cylinder Camry applications'},
+    {make:'TOYOTA', models:['COROLLA'], from:2020, to:2026, viscosity:'0W-16', quarts:4.4, note:'Most newer Corolla applications'},
+    {make:'TOYOTA', models:['COROLLA'], from:2009, to:2019, viscosity:'0W-20', quarts:4.4, note:'Most Corolla applications'},
+    {make:'TOYOTA', models:['RAV4'], from:2019, to:2026, viscosity:'0W-16', quarts:4.8, note:'Most newer 2.5L RAV4 applications'},
+    {make:'TOYOTA', models:['RAV4'], from:2013, to:2018, viscosity:'0W-20', quarts:4.6, note:'Most 2.5L RAV4 applications'},
+    {make:'HONDA', models:['ACCORD'], from:2018, to:2026, viscosity:'0W-20', quarts:4.0, note:'Most 1.5T/2.0T Accord applications vary slightly'},
+    {make:'HONDA', models:['ACCORD'], from:2008, to:2017, viscosity:'0W-20', quarts:4.4, note:'Most 4-cylinder Accord applications'},
+    {make:'HONDA', models:['CIVIC'], from:2016, to:2026, viscosity:'0W-20', quarts:3.7, note:'Most Civic applications'},
+    {make:'HONDA', models:['CR V','CRV'], from:2017, to:2026, viscosity:'0W-20', quarts:3.7, note:'Most 1.5T CR-V applications'},
+    {make:'NISSAN', models:['ALTIMA'], from:2019, to:2026, viscosity:'0W-20', quarts:5.1, note:'Most newer Altima applications'},
+    {make:'NISSAN', models:['ALTIMA'], from:2007, to:2018, viscosity:'5W-30', quarts:4.9, note:'Many 2.5L Altima applications'},
+    {make:'NISSAN', models:['SENTRA'], from:2013, to:2026, viscosity:'0W-20', quarts:4.2, note:'Most Sentra applications'},
+    {make:'NISSAN', models:['ROGUE'], from:2014, to:2026, viscosity:'0W-20', quarts:4.9, note:'Most Rogue applications'},
+    {make:'CHEVROLET', models:['SILVERADO'], from:2014, to:2026, viscosity:'0W-20', quarts:8.0, note:'Common newer V8 spec, engine can change capacity'},
+    {make:'CHEVROLET', models:['MALIBU'], from:2016, to:2026, viscosity:'5W-30', quarts:4.2, note:'Most turbo Malibu applications'},
+    {make:'CHEVROLET', models:['EQUINOX'], from:2018, to:2026, viscosity:'0W-20', quarts:5.3, note:'Most newer Equinox applications'},
+    {make:'FORD', models:['F150','F 150'], from:2018, to:2026, viscosity:'5W-30', quarts:6.0, note:'Many EcoBoost/V6 applications; some V8/hybrid differ'},
+    {make:'FORD', models:['F150','F 150'], from:2011, to:2017, viscosity:'5W-20', quarts:7.7, note:'Many 5.0L applications differ by engine'},
+    {make:'FORD', models:['ESCAPE'], from:2013, to:2026, viscosity:'5W-20', quarts:5.7, note:'Varies by engine'},
+    {make:'HYUNDAI', models:['ELANTRA'], from:2017, to:2026, viscosity:'5W-20', quarts:4.2, note:'Most non-turbo applications'},
+    {make:'HYUNDAI', models:['SONATA'], from:2015, to:2026, viscosity:'5W-30', quarts:5.1, note:'Varies by engine'},
+    {make:'HYUNDAI', models:['TUCSON'], from:2016, to:2026, viscosity:'5W-30', quarts:5.1, note:'Varies by engine'},
+    {make:'KIA', models:['OPTIMA','K5'], from:2016, to:2026, viscosity:'5W-30', quarts:5.1, note:'Varies by engine'},
+    {make:'KIA', models:['SOUL'], from:2014, to:2026, viscosity:'5W-20', quarts:4.2, note:'Most non-turbo applications'},
+    {make:'DODGE', models:['CHARGER'], from:2011, to:2026, viscosity:'5W-20', quarts:7.0, note:'Common HEMI/V6 capacities vary'},
+    {make:'RAM', models:['1500'], from:2013, to:2026, viscosity:'5W-20', quarts:7.0, note:'Common 5.7L HEMI spec, engine can differ'},
+    {make:'JEEP', models:['GRAND CHEROKEE'], from:2014, to:2026, viscosity:'0W-20', quarts:6.0, note:'Common 3.6L spec, engine can differ'},
+    {make:'JEEP', models:['WRANGLER'], from:2018, to:2026, viscosity:'0W-20', quarts:5.0, note:'Common 2.0L/3.6L ranges vary'}
+  ];
+
+  window.bbLookupFreeOilSpec = function(make, model, year){
+    make=norm(make); model=norm(model); year=numYear(year);
+    if(!make || !model || !year) return null;
+    var hit = window.BB_FREE_OIL_SPECS.find(function(s){
+      return make.indexOf(norm(s.make)) >= 0 && year >= s.from && year <= s.to && modelHas(model, s.models);
+    });
+    return hit ? {viscosity:hit.viscosity, quarts:hit.quarts, source:'Free BayBoss lookup', note:hit.note} : null;
+  };
+
+  function setSelectToViscosity(visc){
+    var sel=document.getElementById('so-oil-weight'); if(!sel || !visc) return;
+    var found=false;
+    Array.prototype.forEach.call(sel.options,function(o){ if(String(o.value||o.text).indexOf(visc)===0){ sel.value=o.value; found=true; }});
+    if(!found){ var opt=document.createElement('option'); opt.textContent=visc+' (free lookup)'; opt.value=opt.textContent; sel.insertBefore(opt, sel.firstChild); sel.value=opt.value; }
+  }
+
+  window.bbApplyFreeOilSpec = function(make, model, year){
+    var spec=window.bbLookupFreeOilSpec(make, model, year);
+    var q=document.getElementById('so-oil-quarts');
+    if(spec){
+      setSelectToViscosity(spec.viscosity);
+      if(q) q.value = spec.quarts;
+      if(typeof calcTotal==='function') calcTotal();
+    }
+    var grid=document.getElementById('so-vin-grid');
+    if(grid){
+      var old=document.getElementById('bb-free-oil-spec-card'); if(old) old.remove();
+      var card=document.createElement('div');
+      card.id='bb-free-oil-spec-card';
+      card.style.cssText='background:#ecfdf5;border:1px solid #86efac;border-radius:7px;padding:9px 11px';
+      card.innerHTML = spec
+        ? '<div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#166534;margin-bottom:3px">Oil Spec Match</div><div style="font-weight:800;font-size:13px">'+esc(spec.viscosity)+' • '+esc(spec.quarts)+' qts</div><div style="font-size:10px;color:#166534;margin-top:3px">'+esc(spec.source)+' • '+esc(spec.note)+'</div>'
+        : '<div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#92400e;margin-bottom:3px">Oil Spec</div><div style="font-weight:700;font-size:13px">No free match found</div><div style="font-size:10px;color:#92400e;margin-top:3px">Use manual oil weight/quarts or add this vehicle to the lookup table.</div>';
+      grid.appendChild(card);
+    }
+    var note=document.getElementById('bb-oil-data-note');
+    if(note){
+      note.textContent = spec ? ('Auto-filled from free BayBoss lookup: '+spec.viscosity+' and '+spec.quarts+' quarts. Verify for unusual engines.') : 'No free oil-spec match found for this VIN. Select viscosity and quarts manually.';
+      note.style.color = spec ? '#166534' : '#92400e';
+    }
+    return spec;
+  };
+
+  var oldSetCurrentVehicleFilters = window.setCurrentVehicleFilters;
+  if(typeof oldSetCurrentVehicleFilters === 'function'){
+    window.setCurrentVehicleFilters = function(matches, make, model, year){
+      var res = oldSetCurrentVehicleFilters.apply(this, arguments);
+      window.bbApplyFreeOilSpec(make, model, year);
+      return res;
+    };
+  }
+})();
+/* ---- END FREE VIN OIL SPEC LOOKUP ---- */
+</script>
+
 </body>
 </html>
